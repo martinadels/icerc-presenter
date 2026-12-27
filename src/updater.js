@@ -1,7 +1,8 @@
 // Actualizaciones automáticas del código (sin reinstalar).
-// Cada versión nueva se publica en la carpeta updates/ del repositorio de GitHub de la iglesia:
-//   updates/icerc-update.json  → { version, minShell, sha256, notes }
-//   updates/icerc-update.zip   → la carpeta src/ del programa
+// Cada versión nueva se publica en un repositorio público que solo tiene el paquete de actualización
+// (el código del programa queda en un repositorio privado):
+//   icerc-update.json  → { version, minShell, sha256, notes }
+//   icerc-update.zip   → la carpeta src/ del programa
 // La app los descarga, verifica el sha256, los guarda en la carpeta de datos y los usa al abrir de nuevo.
 const fs = require('fs');
 const path = require('path');
@@ -14,8 +15,8 @@ module.exports = function makeUpdater({ app, net, getConfig, notify }) {
   const effective = () => S.codeVersion || S.version;
   let state = { checking: false, last: null, ready: null, error: '', needInstaller: null };
 
-  const pkgRepo = () => { try { return require(path.join(S.appDir, 'package.json')).icercUpdate?.repo || ''; } catch { return ''; } };
-  const cfg = () => { const c = getConfig() || {}; const repo = (c.repo || pkgRepo() || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '').replace(/\.git$/, ''); return { repo, base: c.base || (repo ? `https://raw.githubusercontent.com/${repo}/main/updates` : ''), auto: c.auto !== false }; };
+  const UPDATES_REPO = 'martinadels/icerc-presenter-updates';
+  const cfg = () => { const c = getConfig() || {}; const repo = (c.repo || UPDATES_REPO).trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '').replace(/\.git$/, ''); return { repo, base: c.base || `https://raw.githubusercontent.com/${repo}/main`, auto: c.auto !== false }; };
 
   async function get(url, asBuffer) {
     const r = await net.fetch(url, { headers: { 'User-Agent': 'ICERC-Presenter', Accept: asBuffer ? 'application/octet-stream' : 'application/vnd.github+json' } });

@@ -1,7 +1,7 @@
 {
- "version": "1.5.4",
+ "version": "1.5.5",
  "minShell": "1.5.0",
- "sha256": "65b6cf34eb412c13073223136fe1856f458f0d2ab4ad86afcf748b0e5e2af5c2",
- "notes": "La lista de canciones se ve en el retorno igual que en el proyector (2 o 3 columnas)",
- "date": "2026-12-27T00:50:58.533Z"
+ "sha256": "ead55d694979d0bf5e854ba92a597f2cb0cf3733f070d02d9d53d2c5e686ace4",
+ "notes": "Las actualizaciones ahora llegan desde un repositorio separado (el código queda privado)",
+ "date": "2026-12-27T01:05:51.793Z"
 }

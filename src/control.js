@@ -1608,7 +1608,7 @@ async function openSettings(startTab = 'general') {
         card('Buscar actualizaciones',
           row('Buscar solas', 'Al abrir el programa y cada 6 horas. Se descargan en segundo plano y nunca reinician solas en medio de un culto.', sw('auto')) +
           row('Buscar ahora', u.error ? '⚠ ' + esc(u.error) : 'Última búsqueda: ' + when(u.last), '<button id="uCheck">⬆ Buscar actualizaciones</button>') +
-          row('Origen', 'Repositorio de GitHub de la iglesia (usuario/repositorio). Todas las compus tienen que usar el mismo.', `<input type="text" data-k2="repo" placeholder="ej.: iglesia-icerc/icerc-presenter" style="width:260px">`, !u.repo ? false : true) +
+          row('Origen', 'Repositorio de GitHub de la iglesia (usuario/repositorio). Todas las compus tienen que usar el mismo.', `<input type="text" data-k2="repo" placeholder="martinadels/icerc-presenter-updates" style="width:260px">`, !u.repo ? false : true) +
           row('Volver a la versión instalada', 'Descarta la actualización descargada y reinicia con la versión del instalador.', '<button id="uBack">Volver a la instalada</button>', true));
       bindAll(st.updates);
       $('#uCheck').onclick = async () => { $('#uCheck').disabled = true; $('#uCheck').textContent = 'Buscando…'; const r = await window.api.updateCheck(); toast(r.ready ? 'Actualización ' + r.ready.version + ' lista' : r.error ? r.error : 'Ya tenés la última versión'); draw(); };

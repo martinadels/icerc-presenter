@@ -1,7 +1,7 @@
 {
   "name": "icerc-presenter",
   "productName": "ICERC Presenter",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "ICERC Presenter — proyección para la iglesia",
   "main": "src/boot.js",
   "scripts": {
@@ -100,11 +100,14 @@
     ]
   },
   "icercUpdate": {
-    "repo": "martinadels/icerc-presenter",
+    "repo": "martinadels/icerc-presenter-updates",
     "minShell": "1.5.0"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/martinadels/icerc-presenter.git"
-  }
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "author": "Martín (ICERC)"
 }

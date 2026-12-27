@@ -13,7 +13,7 @@ Los instaladores se instalan una sola vez (Windows: `ICERC-Presenter-Setup-1.5.1
 
 ## Actualizaciones
 
-El programa revisa la carpeta `updates/` de este repositorio al abrirse y cada 6 horas. Cuando se publica una versión nueva,
+El programa revisa el repositorio público `icerc-presenter-updates` al abrirse y cada 6 horas. Cuando se publica una versión nueva,
 la descarga sola y la aplica la próxima vez que se abre, sin reinstalar y sin tocar canciones ni configuración.
 Si una actualización falla al abrir, vuelve sola a la última versión que funcionaba.
 
@@ -27,3 +27,5 @@ npm start                    # abre el programa
 
 Publicar un arreglo para todas las compus: subir `version` en `package.json` y correr
 `build/publish-update.sh "Qué cambió"`.
+
+Copyright (c) 2026 Martín. Todos los derechos reservados (ver LICENSE).
