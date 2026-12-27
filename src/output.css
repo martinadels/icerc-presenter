@@ -84,3 +84,9 @@
 .fl-spotify .fl-line.on { transform: scale(1.03); }
 .fl-cine .fl-line { padding: .9em 0; }
 .fl-cine .fl-line.on { text-shadow: 0 0 .5em var(--fl-a), var(--fl-sh); transform: scale(1.06); }
+
+/* Biblia en dos versiones: una debajo de la otra, cada una con su nombre */
+.o-ver { display: block; }
+.o-ver + .o-ver { margin-top: .55em; padding-top: .5em; border-top: max(1px, .06em) solid currentColor; border-top-color: color-mix(in srgb, currentColor 35%, transparent); }
+.o-vtag { font-size: .42em; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .75; margin-bottom: .25em; }
+.o-vtx { display: block; }

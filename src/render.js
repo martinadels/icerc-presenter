@@ -276,7 +276,7 @@
     const textEl = root.querySelector('.o-text'), inner = root.querySelector('.o-inner');
     styleText(textEl, inner, th, h);
     // letra desplazable: todas las líneas de la canción/pasaje, la actual resaltada y centrada
-    const useFlow = !opts.thumb && th.flow.on && c.kind === 'text' && !c.isTitle && layout === 'full' && Array.isArray(c.flow?.items) && c.flow.items.length > 0;
+    const useFlow = !opts.thumb && th.flow.on && c.kind === 'text' && !c.isTitle && !(c.versions && c.versions.length > 1) && layout === 'full' && Array.isArray(c.flow?.items) && c.flow.items.length > 0;
     const flowShown = useFlow && !st.hideText && !st.logo;
     renderFlow(root, th, useFlow ? c.flow : null, h, fade, st.transType, flowShown);
     if (useFlow) { textEl.style.visibility = 'hidden'; inner._sig = ''; inner._html = ''; } else textEl.style.visibility = '';
@@ -286,6 +286,8 @@
     if (!st.hideText && !st.logo) {
       if (c.kind === 'text') {
         html = esc(c.text || '').replace(/\n/g, '<br>'); ref = c.ref || '';
+        // dos o más versiones de la Biblia: una debajo de la otra, cada una con su nombre
+        if (Array.isArray(c.versions) && c.versions.length > 1) html = c.versions.map(v => `<div class="o-ver"><div class="o-vtag">${esc(v.name)}</div><div class="o-vtx">${esc(v.text).replace(/\n/g, '<br>')}</div></div>`).join('');
         if (layout === 'panel') { const t = c.ref ? c.ref.split(' · ')[0] : (st.title || ''); html = (t ? `<div class="o-ptitle">${esc(t)}</div>` : '') + html; ref = ''; }
       }
       if (c.kind === 'list') {

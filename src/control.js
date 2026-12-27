@@ -146,7 +146,9 @@ async function slidesOf(it) {
       const last = Math.min(v + per - 1, to, ch0.length - 1);
       const ref = `${it.bookName} ${it.chapter + 1}:${v + 1}${last > v ? '-' + (last + 1) : ''}`;
       const texts = bs.map(b => { const c = bookOf(b)?.chapters[it.chapter] || []; const vs = []; for (let k = v; k <= last; k++) if (c[k]) vs.push((num ? (k + 1) + ' ' : '') + c[k]); return vs.join(' '); }).filter(Boolean);
-      out.push({ label: ref, text: texts.join('\n\n'), ref: S().bible.showVersion === false ? ref : ref + ' · ' + vname, verse: v });
+      // con 2 o más versiones, cada una va en su bloque con su nombre (la cita queda sin los nombres)
+      const versions = bs.length > 1 ? bs.map((b, i) => { const c = bookOf(b)?.chapters[it.chapter] || []; const vs = []; for (let k = v; k <= last; k++) if (c[k]) vs.push((num ? (k + 1) + ' ' : '') + c[k]); return { name: b.short || b.name, text: vs.join(' ') }; }).filter(x => x.text) : null;
+      out.push({ label: ref, text: texts.join('\n\n'), versions: versions && versions.length > 1 ? versions : null, ref: S().bible.showVersion === false || (versions && versions.length > 1) ? ref : ref + ' · ' + vname, verse: v });
     }
     return out;
   }
@@ -187,9 +189,9 @@ async function goLive(it, idx, fromSet = -1) {
   else if (s.countdown) live.content = { kind: 'countdown', end: computeEnd(s.countdown), title: s.countdown.title || '', label: 'Cuenta regresiva' };
   else if (s.list) live.content = { kind: 'list', title: s.list.title, items: s.list.items, numbered: s.list.numbered, text: s.text, label: s.label };
   else {
-    live.content = { kind: 'text', text: s.text, rows: s.rows, ref: s.ref, label: s.label, isTitle: !!s.isTitle };
+    live.content = { kind: 'text', text: s.text, rows: s.rows, ref: s.ref, label: s.label, isTitle: !!s.isTitle, versions: s.versions || null };
     // para la letra desplazable: todas las líneas del ítem y cuál es la actual
-    if (CP.fullTheme(themeFor(it)).flow.on && !s.isTitle) {
+    if (CP.fullTheme(themeFor(it)).flow.on && !s.isTitle && !s.versions) {
       const fl = slides.filter(x => !x.isTitle && !x.media && !x.list && !x.countdown && !x.capture && x.text);
       live.content.flow = { items: fl.map(x => x.text), idx: fl.indexOf(s) };
     }
@@ -709,7 +711,11 @@ async function tabBible(body) {
   const book = b.books[bnav.book] || b.books[0];
   const opt = i => `<option value="">—</option>` + bibles.map(x => `<option value="${x.id}" ${x.id === S().bibleVersions[i] ? 'selected' : ''}>${esc(x.short || x.name)}</option>`).join('');
   body.innerHTML = `<div class="bv-head">${esc(book.name)}: ${bnav.chapter + 1}</div>
-    <div class="bv-vers">${[0, 1, 2].map(i => `<div class="vv"><input type="checkbox" data-on="${i}" ${S().bibleOn[i] ? 'checked' : ''}><select data-v="${i}">${opt(i)}</select></div>`).join('')}</div>
+    <div class="bv-vers2">
+      <div class="vrow"><span class="vlab">Versión</span><select data-v="0">${opt(0)}</select></div>
+      <div class="vrow ${S().bibleOn[1] && S().bibleVersions[1] ? 'on' : ''}"><label class="switch" title="Mostrar una segunda versión debajo, en el proyector"><input type="checkbox" data-on="1" ${S().bibleOn[1] && S().bibleVersions[1] ? 'checked' : ''}><i></i></label><span class="vlab">2.ª versión</span><select data-v="1">${opt(1)}</select></div>
+      ${S().bibleVersions[2] ? `<div class="vrow"><label class="switch"><input type="checkbox" data-on="2" ${S().bibleOn[2] ? 'checked' : ''}><i></i></label><span class="vlab">3.ª versión</span><select data-v="2">${opt(2)}</select></div>` : ''}
+    </div>
     <div class="toolbar"><button id="bDl" title="Descargar versiones libres de internet">🌐 Descargar</button><button id="bImp">⇪ Importar</button><button id="bMng" title="Renombrar o quitar versiones">⚙</button><button id="bAddCh" title="Agregar el capítulo al culto">＋ Culto</button></div>
     <div class="verses" id="bVerses" style="flex:1;overflow:auto;min-height:0"></div>`;
   body.style.overflow = 'hidden';
@@ -724,7 +730,7 @@ async function tabBible(body) {
     draggable(d, { ...it, from: v, to: v });
     vb.appendChild(d);
   });
-  body.querySelectorAll('[data-on]').forEach(c => c.onchange = () => { S().bibleOn[+c.dataset.on] = c.checked; save('settings'); renderTab(); renderBibleCenter(); if (liveItem?.type === 'bible') goLive(liveItem, liveIdx, liveFromSet); });
+  body.querySelectorAll('[data-on]').forEach(c => c.onchange = () => { const i = +c.dataset.on; if (c.checked && !S().bibleVersions[i]) { c.checked = false; return pickSecondBible(null, i); } setBibleOn(i, c.checked); });
   body.querySelectorAll('[data-v]').forEach(sel => sel.onchange = () => { S().bibleVersions[+sel.dataset.v] = sel.value; if (sel.value) S().bibleOn[+sel.dataset.v] = true; save('settings'); renderTab(); renderBibleCenter(); if (liveItem?.type === 'bible') goLive(liveItem, liveIdx, liveFromSet); });
   $('#bImp').onclick = importBible;
   $('#bMng').onclick = manageBibles;
@@ -751,6 +757,11 @@ async function renderBibleCenter() {
   acts.innerHTML = '';
   if (!b) { $('#itemTitle').textContent = '📖 Biblia'; box.style.display = ''; box.innerHTML = '<div class="empty">Importá una Biblia desde la izquierda.</div>'; return; }
   $('#itemTitle').textContent = '📖 ' + b.name;
+  const two = S().bibleOn[1] && S().bibleVersions[1];
+  const tb = btn(two ? '📖📖 2 versiones: SÍ' : '📖 2 versiones', toggleTwoVersions, two ? 'on' : '');
+  tb.id = 'bTwo'; tb.title = two ? 'Se muestran dos versiones, una debajo de la otra. Clic para volver a una sola.' : 'Mostrar una segunda versión debajo (por ejemplo la que usa el predicador). Clic derecho para elegir cuál.';
+  tb.oncontextmenu = e => { e.preventDefault(); pickSecondBible(e, 1); };
+  acts.appendChild(tb);
   acts.appendChild(btn('▶ Capítulo al aire', () => goLive(bibleItem(b), vIdx(Math.max(0, bnav.verse)))));
   box.style.display = 'block'; box.style.padding = '0';
   const book = b.books[bnav.book] || b.books[0];
@@ -815,6 +826,27 @@ function fitBible() {
   books.style.setProperty('--bs', Math.max(8, Math.min(11, bh * 0.2)) + 'px');
   const put = (el, g, w) => { const s = Math.floor(Math.min(g.s, 70)); el.style.width = Math.floor(w) + 'px'; el.style.gridTemplateColumns = `repeat(${g.c}, 1fr)`; el.style.gridAutoRows = s + 'px'; el.style.setProperty('--nf', Math.max(10, Math.min(24, s * 0.46)) + 'px'); };
   put(cN, best.a, Wn * best.r); put(vN, best.b, Wn * (1 - best.r));
+}
+// ---------- 2 versiones a la vez (una debajo de la otra) ----------
+function setBibleOn(i, on) {
+  S().bibleOn[0] = true; S().bibleOn[i] = !!on && !!S().bibleVersions[i]; save('settings');
+  renderTab(); renderBibleCenter();
+  if (liveItem?.type === 'bible') goLive(liveItem, liveIdx, liveFromSet);
+  toast(S().bibleOn[i] ? `Se muestran 2 versiones: ${[0, i].map(k => (bibles.find(b => b.id === S().bibleVersions[k]) || {}).short || '').join(' + ')}` : 'Una sola versión');
+}
+function pickSecondBible(e, i = 1) {
+  const others = bibles.filter(b => b.id !== S().bibleVersions[0]);
+  const r = (e && e.currentTarget ? e.currentTarget : $('#bTwo') || $('#itemTitle')).getBoundingClientRect();
+  ctxMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 }, [
+    ...others.map(b => ['📖 ' + (b.short || b.name) + (b.short && b.name !== b.short ? ' — ' + b.name : ''), () => { S().bibleVersions[i] = b.id; setBibleOn(i, true); }]),
+    ...(others.length ? ['-'] : []),
+    ['🌐 Descargar otra versión…', () => openBibleDownload()], ['⇪ Importar una versión (archivo)…', () => importBible()]
+  ]);
+}
+function toggleTwoVersions(e) {
+  if (S().bibleOn[1] && S().bibleVersions[1]) return setBibleOn(1, false);
+  if (S().bibleVersions[1] && bibles.some(b => b.id === S().bibleVersions[1])) return setBibleOn(1, true);
+  pickSecondBible(e, 1);
 }
 function parseRef(q, bible) {
   const m = q.trim().match(/^(\d?\s*[a-záéíóúñü]+\.?)\s*(\d+)?(?:\s*[:.,\s]\s*(\d+))?/i);
@@ -1859,6 +1891,7 @@ function viewMenu(e) {
     ['☑  Biblioteca (siempre visible)', () => {}],
     ...items, '-',
     ...Object.entries(P.presets).map(([k, p]) => ['▦ ' + p.name, () => { P.use(k); toast('Distribución aplicada'); }]), '-',
+    ...[['system', '💻 Igual al sistema'], ['light', '☀ Claro'], ['dark', '🌙 Oscuro']].map(([v, l]) => [((S().general.uiTheme || 'system') === v ? '●  ' : '○  ') + 'Apariencia: ' + l, () => { S().general.uiTheme = v; save('settings'); applyUiTheme(); }]), '-',
     ['↺ Mostrar todo y restablecer', () => { P.reset(); toast('Distribución restablecida'); }],
     ['⚙ Más opciones de distribución…', () => openSettings('layout')]
   ]);
