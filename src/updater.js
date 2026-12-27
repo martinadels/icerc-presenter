@@ -41,7 +41,11 @@ module.exports = function makeUpdater({ app, net, getConfig, notify }) {
       if (state.ready?.version === man.version) return info();
       const zip = await get(`${base}/icerc-update.zip${nc}`, true);
       const sha = crypto.createHash('sha256').update(zip).digest('hex');
-      if (man.sha256 && sha !== man.sha256) throw new Error('El archivo descargado no coincide (sha256). No se instaló.');
+      if (man.sha256 && sha !== man.sha256) {
+        // recién publicada: GitHub puede servir unos minutos el paquete anterior desde su caché → se reintenta solo
+        if (!state.retryT) state.retryT = setTimeout(() => { state.retryT = null; check(); }, 10 * 60 * 1000);
+        throw new Error('La actualización recién se publicó y todavía no terminó de subir; se reintenta sola en 10 minutos.');
+      }
       const dirName = 'v' + man.version, dir = path.join(UP, dirName), tmp = dir + '.tmp';
       fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
       new AdmZip(zip).extractAllTo(tmp, true);
