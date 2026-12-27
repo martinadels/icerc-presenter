@@ -5,13 +5,17 @@
   const main = document.querySelector('main');
   const KEY = 'icerc-layout';
   const PRESETS = {
-    clasico: { name: 'Clásico (en vivo a la derecha)', cols: [['lib'], ['slides'], ['live', 'set']] },
-    vivoIzq: { name: 'En vivo a la izquierda', cols: [['live', 'set'], ['slides'], ['lib']] },
-    holyrics: { name: 'Estilo Holyrics (culto a la izquierda)', cols: [['lib', 'set'], ['slides'], ['live']] },
-    operador: { name: 'Operador (biblioteca y culto juntos)', cols: [['set', 'lib'], ['slides', 'live'], []] }
+    clasico: { name: 'Clásico (en vivo a la derecha)', cols: [['lib'], ['slides'], ['live', 'ctrl', 'set']] },
+    vivoIzq: { name: 'En vivo a la izquierda', cols: [['live', 'ctrl', 'set'], ['slides'], ['lib']] },
+    holyrics: { name: 'Estilo Holyrics (culto a la izquierda)', cols: [['lib', 'set'], ['slides'], ['live', 'ctrl']] },
+    operador: { name: 'Operador (biblioteca y culto juntos)', cols: [['set', 'lib'], ['slides', 'live', 'ctrl'], []] }
   };
-  const DEF = { lw: 300, rw: 380, bh: 168, cols: PRESETS.clasico.cols };
-  const IDS = ['lib', 'slides', 'live', 'set'];
+  const DEF = { lw: 300, rw: 380, bh: 168, cols: PRESETS.clasico.cols, hidden: [] };
+  const IDS = ['lib', 'slides', 'live', 'ctrl', 'set'];
+  // secciones que se pueden sacar de la vista (la biblioteca siempre queda)
+  const HIDEABLE = ['slides', 'live', 'ctrl', 'set', 'bar'];
+  const NAMES = { slides: 'Diapositivas', live: 'Vista en vivo (proyector)', ctrl: 'Controles en vivo (sacar, tema, temporizador)', set: 'Culto', bar: 'Barra en vivo (abajo)' };
+  const stash = document.createElement('div'); stash.hidden = true; stash.id = 'panelStash'; document.body.appendChild(stash);
   let L = JSON.parse(JSON.stringify(DEF));
   try { Object.assign(L, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const panel = id => document.querySelector(`.panel[data-p="${id}"]`);
@@ -21,29 +25,37 @@
 
   function normalize() {
     if (!Array.isArray(L.cols) || L.cols.length !== 3) L.cols = JSON.parse(JSON.stringify(DEF.cols));
+    if (!Array.isArray(L.hidden)) L.hidden = [];
+    L.hidden = L.hidden.filter(id => HIDEABLE.includes(id));
+    // distribuciones guardadas antes de que existiera “Controles”: va justo debajo de “En vivo”
+    if (!L.cols.some(c => Array.isArray(c) && c.includes('ctrl'))) { const ci = L.cols.findIndex(c => Array.isArray(c) && c.includes('live')); if (ci >= 0) L.cols[ci].splice(L.cols[ci].indexOf('live') + 1, 0, 'ctrl'); }
     const seen = new Set();
     L.cols = L.cols.map(c => (Array.isArray(c) ? c : []).filter(id => IDS.includes(id) && !seen.has(id) && seen.add(id)));
     IDS.forEach(id => { if (!seen.has(id)) L.cols[id === 'lib' ? 0 : id === 'slides' ? 1 : 2].push(id); });
-    // la columna del medio nunca queda vacía
-    if (!L.cols[1].length) { const from = L.cols[0].length ? 0 : 2; L.cols[1].push(L.cols[from].pop()); }
+    // la columna del medio nunca queda vacía (contando solo lo que se ve)
+    const vis = c => c.filter(id => !L.hidden.includes(id));
+    if (!vis(L.cols[1]).length) { const from = vis(L.cols[2]).length ? 2 : 0; const mv = vis(L.cols[from]).slice(-1)[0]; if (mv) { L.cols[from] = L.cols[from].filter(x => x !== mv); L.cols[1].push(mv); } }
   }
+  const visCol = i => L.cols[i].filter(id => !L.hidden.includes(id));
   let raf = 0;
   function sizes(notify = true) {
     const W = main.clientWidth, H = main.clientHeight;
-    const e0 = !L.cols[0].length, e2 = !L.cols[2].length;
+    const e0 = !visCol(0).length, e2 = !visCol(2).length, hb = L.hidden.includes('bar');
     L.lw = clamp(L.lw, 200, Math.max(200, W - (e2 ? 0 : L.rw) - 320));
     L.rw = clamp(L.rw, 240, Math.max(240, W - (e0 ? 0 : L.lw) - 320));
     L.bh = clamp(L.bh, 90, Math.max(90, H - 200));
     main.style.setProperty('--lw', e0 ? '0px' : L.lw + 'px');
     main.style.setProperty('--rw', e2 ? '0px' : L.rw + 'px');
-    main.style.setProperty('--bh', L.bh + 'px');
+    main.style.setProperty('--bh', hb ? '0px' : L.bh + 'px');
+    document.getElementById('bar').hidden = hb;
     col(0).classList.toggle('empty', e0); col(2).classList.toggle('empty', e2);
     if (notify && !raf) raf = requestAnimationFrame(() => { raf = 0; window.dispatchEvent(new Event('resize')); });
   }
   function apply() {
     normalize();
-    L.cols.forEach((ids, i) => ids.forEach(id => col(i).appendChild(panel(id))));
+    L.cols.forEach((ids, i) => ids.forEach(id => (L.hidden.includes(id) ? stash : col(i)).appendChild(panel(id))));
     sizes(); save();
+    window.dispatchEvent(new CustomEvent('icerc-layout'));
   }
 
   // ---- arrastrar secciones ----
@@ -55,13 +67,22 @@
     const c = e.target.closest('.col'); return c ? { col: c } : null;
   }
   document.querySelectorAll('.panel').forEach(p => {
+    const tools = document.createElement('div'); tools.className = 'ptools'; p.appendChild(tools);
+    if (HIDEABLE.includes(p.dataset.p)) {
+      const x = document.createElement('button'); x.className = 'pclose'; x.type = 'button'; x.textContent = '✕';
+      x.title = `Sacar “${p.dataset.name}” de la vista (se vuelve a poner desde ▦ Vista)`;
+      x.onclick = () => hide(p.dataset.p); tools.appendChild(x);
+    }
+    if (p.dataset.p === 'bar') return; // la barra de abajo no se mueve de lugar
     const g = document.createElement('button');
     g.className = 'grip'; g.type = 'button'; g.textContent = '⠿'; g.draggable = true;
     g.title = `Mover “${p.dataset.name}”: arrastralo a otra columna o arriba/abajo de otra sección`;
     g.addEventListener('dragstart', e => { dragId = p.dataset.p; e.dataTransfer.setData('text/panel', dragId); e.dataTransfer.effectAllowed = 'move'; document.body.classList.add('moving-panel'); p.classList.add('dragging'); });
     g.addEventListener('dragend', () => { dragId = null; clearMarks(); document.body.classList.remove('moving-panel'); p.classList.remove('dragging'); });
-    p.appendChild(g);
+    tools.appendChild(g);
   });
+  function hide(id) { if (!HIDEABLE.includes(id) || L.hidden.includes(id)) return; L.hidden.push(id); apply(); }
+  function show(id) { L.hidden = L.hidden.filter(x => x !== id); apply(); }
   main.addEventListener('dragover', e => {
     if (!dragId) return;
     e.preventDefault(); clearMarks();
@@ -102,9 +123,12 @@
   window.ICERC_LAYOUT = {
     presets: PRESETS,
     current: () => JSON.parse(JSON.stringify(L.cols)),
-    use: key => { if (PRESETS[key]) { L.cols = JSON.parse(JSON.stringify(PRESETS[key].cols)); apply(); } },
+    use: key => { if (PRESETS[key]) { L.cols = JSON.parse(JSON.stringify(PRESETS[key].cols)); L.hidden = []; apply(); } },
     reset: () => { L = JSON.parse(JSON.stringify(DEF)); apply(); },
-    set: cols => { L.cols = cols; apply(); }
+    set: cols => { L.cols = cols; apply(); },
+    hideable: HIDEABLE, names: NAMES,
+    hidden: () => [...L.hidden], hide, show,
+    toggle: id => (L.hidden.includes(id) ? show(id) : hide(id))
   };
   apply();
 })();

@@ -59,8 +59,11 @@ app.whenReady().then(async () => {
   ok('Clic derecho en el culto muestra Editar', /Editar/.test(await C(`document.querySelector('#ctxMenu').innerText`) || '')); await C(`document.querySelector('#ctxMenu').hidden=true`);
 
   step = 'temas';
-  const before = await C(`S().main.defaultTheme`); await C(`[...document.querySelectorAll('#center .ts-it .ts-pv')][2]?.click()`); await wait(500);
-  ok('Barra de temas cambia el tema', (await C(`S().main.defaultTheme`)) !== before);
+  const before = await C(`S().main.defaultTheme`); await C(`document.querySelector('#btnTheme').click()`); await wait(500); await C(`document.querySelectorAll('#ptGrid .tp-it')[2].click()`); await wait(500);
+  ok('Botón Tema cambia el tema', (await C(`S().main.defaultTheme`)) !== before);
+  await C(`ICERC_LAYOUT.hide('ctrl')`); await wait(300); ok('Sacar sección Controles', (await C(`!document.querySelector('#ctrlPanel').closest('.col')`)) === true);
+  await C(`ICERC_LAYOUT.show('ctrl')`); await wait(300); ok('Volver a poner Controles', (await C(`!!document.querySelector('#ctrlPanel').closest('.col')`)) === true);
+  ok('Encabezado en una sola fila', (await C(`document.querySelector('#hdr').offsetHeight`)) < 60);
 
   step = 'anuncios/contadores/medios';
   for (const t of ['ann', 'cd', 'media', 'themes', 'songs']) { await click(`[data-tab=${t}]`); await wait(400); }
@@ -78,7 +81,7 @@ app.whenReady().then(async () => {
 
   step = 'distribución';
   for (const p of ['vivoIzq', 'holyrics', 'operador', 'clasico']) { await C(`ICERC_LAYOUT.use('${p}')`); await wait(300); }
-  ok('Distribuciones', (await C(`document.querySelectorAll('#col0 .panel, #col1 .panel, #col2 .panel, [data-p]').length`)) >= 4);
+  ok('Distribuciones', (await C(`document.querySelectorAll('#col0 .panel, #col1 .panel, #col2 .panel').length`)) >= 5);
 
   step = 'retorno/estudio';
   await C(`toggleOutput('stage')`); await wait(2000);

@@ -261,6 +261,7 @@ async function push() {
   $('#btnLogo').classList.toggle('on', live.logo);
   const bo = live.bgOverride;
   $('#bgName').textContent = (out.main.theme && out.main.theme.name) || '—';
+  if ($('#themeName')) $('#themeName').textContent = ((out.main.theme && out.main.theme.name) || '—').replace(/^Tema \d+ · /, '');
   $$('#themeStrip .ts-it').forEach((d, i) => { const t = db.themes[i]; if (t) d.classList.toggle('sel', t.id === currentThemeId()); });
   void bo;
 }
@@ -397,34 +398,33 @@ function setGlobalTheme(id) {
   save('settings'); renderThemeStrip(); renderCenter(); relive();
   toast('Tema “' + (findTheme(id)?.name || '') + '” para todo');
 }
+// El tema se elige con el botón “🎨 Tema” (arriba de las diapositivas) o con “Cambiar…” en Controles.
+// La tira de temas de abajo se sacó para que las diapositivas y la Biblia tengan todo el alto.
 function renderThemeStrip() {
-  const box = $('#themeStrip');
-  if (!['songs', 'bible', 'ann', 'cd'].includes(tab)) { box.hidden = true; return; }
-  box.hidden = false;
-  const curId = currentThemeId();
-  box.innerHTML = `<div class="ts-tabs"><span class="muted">🎨 Tema (fondo y letra) — un clic lo cambia para todo</span></div><div class="ts-items"></div>`;
-  const items = box.querySelector('.ts-items');
-  for (const t of db.themes) {
-    const d = document.createElement('div'); d.className = 'ts-it' + (t.id === curId ? ' sel' : ''); d.title = t.name;
-    d.innerHTML = `<div class="ts-pv"></div><span>${esc(t.name.replace(/^Tema \d+ · /, ''))}</span>`; items.appendChild(d);
-    requestAnimationFrame(() => CP.renderMain(d.querySelector('.ts-pv'), { theme: t, content: { kind: 'text', text: 'Cuán grande es Él' } }, { thumb: true }));
-    d.onclick = () => setGlobalTheme(t.id);
-    d.ondblclick = () => editTheme(t);
-    d.oncontextmenu = e => themeMenu(e, t);
-  }
-  const add = document.createElement('div'); add.className = 'ts-it add'; add.innerHTML = '<div class="ts-pv">＋</div><span>Nuevo tema</span>';
-  add.onclick = () => { document.querySelector('[data-tab=themes]').click(); $('#thNew').click(); }; items.appendChild(add);
+  $('#themeStrip').hidden = true;
+  const t = findTheme(currentThemeId()) || db.themes[0];
+  const nm = t ? t.name.replace(/^Tema \d+ · /, '') : '—';
+  if ($('#themeName')) $('#themeName').textContent = nm;
+  if ($('#slZoom')) $('#slZoom').hidden = tab === 'bible';
+  if ($('#btnTheme')) { $('#btnTheme').hidden = !['songs', 'bible', 'ann', 'cd', 'media'].includes(tab); $('#btnTheme').title = 'Tema en uso: ' + (t ? t.name : '—') + ' · clic para cambiarlo'; }
 }
 function pickThemeModal() {
-  openModal2(`<h3>🎨 Elegir tema</h3><div class="grid-media" id="ptGrid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))"></div><div class="btns"><button id="ptNo">Cerrar</button></div>`);
+  const cur = currentThemeId();
+  const sample = (liveSlides[liveIdx] && !liveSlides[liveIdx].media && liveSlides[liveIdx].text) || 'Cuán grande es Él';
+  openModal2(`<div class="tp-head"><h3>🎨 Elegir tema</h3><span class="muted">Un clic lo aplica a todo: canciones, Biblia, anuncios y contadores. Clic derecho para editarlo, duplicarlo o borrarlo.</span></div>
+    <div class="tp-grid" id="ptGrid"></div>
+    <div class="btns"><button id="ptNew">＋ Nuevo tema</button><button id="ptEdit">✎ Editar temas</button><span class="grow"></span><button id="ptNo" class="primary">Cerrar</button></div>`, 'wide');
   for (const t of db.themes) {
-    const d = document.createElement('div'); d.className = 'thumb' + (t.id === currentThemeId() ? ' sel' : '');
-    d.innerHTML = `<div class="pv"></div><div class="nm">${esc(t.name)}</div>`;
+    const d = document.createElement('div'); d.className = 'tp-it' + (t.id === cur ? ' sel' : ''); d.title = t.name;
+    d.innerHTML = `<div class="pv"></div><div class="nm"><span>${esc(t.name.replace(/^Tema \d+ · /, ''))}</span>${t.id === cur ? '<em>En uso</em>' : ''}</div>`;
     d.onclick = () => { setGlobalTheme(t.id); closeModal2(); };
+    d.oncontextmenu = e => { closeModal2(); themeMenu(e, t); };
     $('#ptGrid').appendChild(d);
-    requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: 'Cuán grande es Él' } }, { thumb: true }));
+    requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: sample } }, { thumb: true }));
   }
   $('#ptNo').onclick = closeModal2;
+  $('#ptNew').onclick = () => { closeModal2(); document.querySelector('[data-tab=themes]').click(); $('#thNew')?.click(); };
+  $('#ptEdit').onclick = () => { closeModal2(); document.querySelector('[data-tab=themes]').click(); };
 }
 
 function highlight() {
@@ -755,12 +755,12 @@ async function renderBibleCenter() {
   box.style.display = 'block'; box.style.padding = '0';
   const book = b.books[bnav.book] || b.books[0];
   const color = BM.colors[BM.group(book.num || bnav.book + 1)];
-  box.innerHTML = `<div class="bgrid-wrap" style="height:100%"><div class="books">${b.books.map((x, i) => {
+  box.innerHTML = `<div class="bgrid-wrap bfit"><div class="books">${b.books.map((x, i) => {
     const n = x.num || i + 1; const c = BM.colors[BM.group(n)];
     return `<div class="book ${i === bnav.book ? 'sel' : ''}" data-b="${i}" style="background:${c}"><b>${esc(BM.abbr[n - 1] || x.name.slice(0, 3))}</b><small>${esc(x.name)}</small></div>`;
   }).join('')}</div>
-  <div class="cv"><div class="nums" id="cNums">${book.chapters.map((_, i) => `<div class="num ${i === bnav.chapter ? 'sel' : ''}" data-c="${i}" style="background:${color}">${i + 1}</div>`).join('')}</div>
-  <div class="nums" id="vNums">${(book.chapters[bnav.chapter] || []).map((_, i) => `<div class="num" data-v="${i}" style="background:${color};filter:saturate(.7) brightness(1.15)">${i + 1}</div>`).join('')}</div></div>
+  <div class="cv"><div class="ncol"><div class="ncap">Capítulo · ${esc(book.name)}</div><div class="nums" id="cNums">${book.chapters.map((_, i) => `<div class="num ${i === bnav.chapter ? 'sel' : ''}" data-c="${i}" style="background:${color}">${i + 1}</div>`).join('')}</div></div>
+  <div class="ncol"><div class="ncap">Versículo · ${esc(book.name)} ${bnav.chapter + 1}</div><div class="nums" id="vNums">${(book.chapters[bnav.chapter] || []).map((_, i) => `<div class="num" data-v="${i}" style="background:${color};filter:saturate(.7) brightness(1.15)">${i + 1}</div>`).join('')}</div></div></div>
   <div class="locate"><span class="muted">Escribí para ubicar:</span><input id="bLocate" placeholder="Ej: jn 3 16 · sal 23 · 1co 13 4  (Enter = al aire)"></div></div>`;
   box.querySelectorAll('.book').forEach(d => d.onclick = () => { bnav.book = +d.dataset.b; bnav.chapter = 0; bnav.verse = -1; renderTab(); renderBibleCenter(); });
   box.querySelectorAll('[data-c]').forEach(d => d.onclick = () => { bnav.chapter = +d.dataset.c; bnav.verse = -1; renderTab(); renderBibleCenter(); });
@@ -774,7 +774,47 @@ async function renderBibleCenter() {
     bnav.book = r.book; bnav.chapter = Math.min(r.chapter, b.books[r.book].chapters.length - 1); bnav.verse = r.verse ?? 0;
     renderTab(); renderBibleCenter().then(() => goLive(bibleItem(b), vIdx(bnav.verse)));
   };
+  fitBible();
   markBibleLive();
+}
+// Calcula el tamaño de libros, capítulos y versículos para que todo entre en el panel sin scroll
+// (incluso Salmos 119, con 176 versículos).
+function fitGrid(n, w, h, ratio = 1.15) {
+  let best = { c: 1, s: 0 };
+  for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c); const s = Math.min((w / c) / ratio, h / r); if (s > best.s) best = { c, s }; }
+  return best;
+}
+function fitBible() {
+  const wrap = document.querySelector('#slides .bfit'); if (!wrap) return;
+  const books = wrap.querySelector('.books'), cv = wrap.querySelector('.cv'), loc = wrap.querySelector('.locate');
+  const cN = wrap.querySelector('#cNums'), vN = wrap.querySelector('#vNums');
+  const W = wrap.clientWidth, H = wrap.clientHeight - (loc ? loc.offsetHeight : 0);
+  if (W < 50 || H < 50) return;
+  const nb = books.children.length, nc = cN.children.length, nv = vN.children.length || 1;
+  const GAP = 10, CAP = 20, Wn = W - GAP;
+  // se prueba cuánto alto darle a los libros (más o menos) y se elige el reparto donde todo queda más grande
+  let pick = null;
+  for (const frac of [0.46, 0.42, 0.38, 0.34, 0.3]) {
+    let bb = { c: 11, h: 0 };
+    // los libros siempre en 11 columnas (cada libro queda en el mismo lugar); solo con la ventana muy angosta se usan menos
+    { const c = W / 11 >= 44 ? 11 : Math.max(6, Math.floor(W / 44)); const r = Math.ceil(nb / c); bb = { c, h: Math.min((W / c) / 1.2, (H * frac) / r) }; }
+    const bh = Math.floor(Math.min(bb.h, 64));
+    const Hn = H - bh * Math.ceil(nb / bb.c) - 8 - CAP;
+    let best = null;
+    for (let r = 0.15; r <= 0.85; r += 0.05) {
+      const a = fitGrid(nc, Wn * r, Hn), b = fitGrid(nv, Wn * (1 - r), Hn), sc = Math.min(a.s, b.s);
+      if (!best || sc > best.sc) best = { r, a, b, sc };
+    }
+    const score = Math.min(bh * 0.75, best.sc);
+    if (!pick || score > pick.score + 0.5) pick = { score, bb, bh, best };
+  }
+  const { bb, bh, best } = pick;
+  books.style.gridTemplateColumns = `repeat(${bb.c}, 1fr)`; books.style.gridAutoRows = bh + 'px';
+  books.classList.toggle('bnoname', bh < 38);
+  books.style.setProperty('--bf', Math.max(11, Math.min(26, bh * (bh < 38 ? 0.5 : 0.42))) + 'px');
+  books.style.setProperty('--bs', Math.max(8, Math.min(11, bh * 0.2)) + 'px');
+  const put = (el, g, w) => { const s = Math.floor(Math.min(g.s, 70)); el.style.width = Math.floor(w) + 'px'; el.style.gridTemplateColumns = `repeat(${g.c}, 1fr)`; el.style.gridAutoRows = s + 'px'; el.style.setProperty('--nf', Math.max(10, Math.min(24, s * 0.46)) + 'px'); };
+  put(cN, best.a, Wn * best.r); put(vN, best.b, Wn * (1 - best.r));
 }
 function parseRef(q, bible) {
   const m = q.trim().match(/^(\d?\s*[a-záéíóúñü]+\.?)\s*(\d+)?(?:\s*[:.,\s]\s*(\d+))?/i);
@@ -1505,13 +1545,15 @@ async function openSettings(startTab = 'general') {
     }
     if (stab === 'layout') {
       const P = window.ICERC_LAYOUT;
-      const names = { lib: 'Biblioteca', slides: 'Diapositivas', live: 'En vivo', set: 'Culto' };
+      const names = { lib: 'Biblioteca', slides: 'Diapositivas', live: 'En vivo', ctrl: 'Controles', set: 'Culto' };
       const mini = cols => `<div class="lay-mini">${cols.map((c, i) => `<div class="${i === 1 ? 'mid' : ''}">${c.map(id => `<span class="lp-${id}">${names[id]}</span>`).join('') || '<em>—</em>'}</div>`).join('')}</div>`;
       body.innerHTML = card('Distribuciones listas', `<div class="lay-grid">${Object.entries(P.presets).map(([k, p]) => `<button class="lay-opt" data-l="${k}">${mini(p.cols)}<b>${esc(p.name)}</b></button>`).join('')}</div>`) +
+        card('Secciones visibles', P.hideable.map(id => row(P.names[id], id === 'bar' ? 'La franja de abajo con las diapositivas que están al aire.' : 'Sacala si no la usás; la podés volver a poner cuando quieras (también desde ▦ Vista arriba a la derecha).', `<label class="switch"><input type="checkbox" data-vis="${id}" ${P.hidden().includes(id) ? '' : 'checked'}><i></i></label>`)).join('') + row('Biblioteca', 'Siempre visible.', '<span class="muted">Fija</span>')) +
         card('A tu manera', row('Mover una sección', 'Pasá el mouse sobre una sección y arrastrá su manija <b>⠿</b> (arriba a la derecha) a otra columna, o arriba/abajo de otra sección.', '<span class="muted">Actual:</span>' + mini(P.current())) +
           row('Tamaños', 'Los bordes entre columnas y la barra de abajo se agrandan arrastrándolos. Doble clic en un borde lo vuelve al tamaño original.', '') +
           row('Volver a como venía', 'Pone todo como al instalar: biblioteca a la izquierda, en vivo y culto a la derecha.', '<button id="layReset">Restablecer distribución</button>'));
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { P.use(b.dataset.l); draw(); toast('Distribución aplicada'); });
+      body.querySelectorAll('[data-vis]').forEach(c => c.onchange = () => { c.checked ? P.show(c.dataset.vis) : P.hide(c.dataset.vis); draw(); });
       $('#layReset').onclick = () => { P.reset(); draw(); toast('Distribución restablecida'); };
     }
     if (stab === 'screens') {
@@ -1786,7 +1828,7 @@ window.api.onKey(handleKey);
 
 // ---------- Eventos ----------
 // al cambiar el tamaño de los paneles se vuelven a dibujar las miniaturas para que el texto entre
-{ let t, lastW = 0; new ResizeObserver(() => { const w = $('#slides').clientWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(t); t = setTimeout(() => { if (tab !== 'bible') renderCenter(); }, 200); }).observe($('#slides')); }
+{ let t, lastW = 0; new ResizeObserver(() => { const w = $('#slides').clientWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(t); t = setTimeout(() => { if (tab !== 'bible') renderCenter(); }, 200); if (tab === 'bible') requestAnimationFrame(fitBible); }).observe($('#slides')); }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = tab; tab = b.dataset.tab; renderTab(); if (tab === 'bible' || was === 'bible') { $('#slides').style.padding = ''; renderCenter(); } };
 $('#btnBlack').onclick = () => toggle('black');
 $('#btnHide').onclick = () => toggle('hideText');
@@ -1795,6 +1837,34 @@ $('#btnClear').onclick = escAction;
 $('#btnSettings').onclick = () => openSettings();
 $('#btnPhones').onclick = openPhones;
 $('#bgPick').onclick = pickThemeModal;
+$('#btnTheme').onclick = pickThemeModal;
+// la grilla de la Biblia se reacomoda con cualquier cambio de tamaño (también de alto)
+new ResizeObserver(() => { if (tab === 'bible') fitBible(); }).observe($('#slides'));
+
+// ---------- Encabezado: si no entra en una fila, primero se ocultan textos secundarios y después todos ----------
+function fitHeader() {
+  const h = $('#hdr'); if (!h) return;
+  h.classList.remove('c1', 'c2', 'c3', 'c4');
+  for (const c of ['c1', 'c2', 'c3', 'c4']) { if (h.scrollWidth <= h.clientWidth + 1) break; h.classList.add(c); }
+}
+new ResizeObserver(fitHeader).observe($('#hdr')); window.addEventListener('resize', fitHeader); setTimeout(fitHeader, 50);
+
+// ---------- ▦ Vista: qué secciones se ven ----------
+function viewMenu(e) {
+  const P = window.ICERC_LAYOUT; if (!P) return;
+  const hid = P.hidden();
+  const r = $('#btnView').getBoundingClientRect();
+  const items = P.hideable.map(id => [(hid.includes(id) ? '☐  ' : '☑  ') + P.names[id], () => { P.toggle(id); toast((hid.includes(id) ? 'Se muestra: ' : 'Se ocultó: ') + P.names[id].replace(/ \(.*/, '')); }]);
+  ctxMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 }, [
+    ['☑  Biblioteca (siempre visible)', () => {}],
+    ...items, '-',
+    ...Object.entries(P.presets).map(([k, p]) => ['▦ ' + p.name, () => { P.use(k); toast('Distribución aplicada'); }]), '-',
+    ['↺ Mostrar todo y restablecer', () => { P.reset(); toast('Distribución restablecida'); }],
+    ['⚙ Más opciones de distribución…', () => openSettings('layout')]
+  ]);
+}
+$('#btnView').onclick = viewMenu;
+window.addEventListener('icerc-layout', () => { if (tab === 'bible') requestAnimationFrame(fitBible); });
 // Sacar del aire: texto, medio o todo
 function clearText() { if (['text', 'list', 'countdown'].includes(live.content.kind)) { live.content = { kind: 'none' }; push(); highlight(); toast('Texto fuera del aire'); } else { live.hideText = !live.hideText; push(); } }
 function clearMedia() { if (['media', 'capture'].includes(live.content.kind)) { live.content = { kind: 'none' }; liveItem = null; liveIdx = -1; liveSlides = []; push(); highlight(); renderBar(); toast('Medio fuera del aire'); } else toast('No hay ningún medio al aire'); }

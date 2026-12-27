@@ -7,24 +7,31 @@
 <link rel="stylesheet" href="control.css">
 </head>
 <body>
-<header>
-  <div class="brand"><img src="logo.png" alt=""><span>ICERC</span> Presenter</div>
-  <button id="btnMain" class="out" title="Abrir/cerrar el proyector">📽 Proyector</button>
-  <button id="btnStage" class="out" title="Abrir/cerrar el retorno">🎤 Retorno</button>
-  <button id="btnMonitor" class="out" title="Ventana flotante con lo que sale por proyector y retorno">🖥 Monitor</button>
-  <button id="btnStudio" class="out" title="Estudio de transmisión: cámara, lower thirds, YouTube/Facebook y grabación">📡 Transmisión</button>
+<header id="hdr">
+  <div class="brand"><img src="logo.png" alt=""><span class="lb"><span>ICERC</span> Presenter</span></div>
+  <div class="hgroup">
+    <button id="btnMain" class="out" title="Abrir/cerrar el proyector"><i>📽</i><span class="lb">Proyector</span></button>
+    <button id="btnStage" class="out" title="Abrir/cerrar el retorno"><i>🎤</i><span class="lb">Retorno</span></button>
+    <button id="btnMonitor" class="out" title="Ventana flotante con lo que sale por proyector y retorno"><i>🖥</i><span class="lb lb2">Monitor</span></button>
+    <button id="btnStudio" class="out" title="Estudio de transmisión: cámara, lower thirds, YouTube/Facebook y grabación"><i>📡</i><span class="lb lb2">Transmisión</span></button>
+  </div>
   <span class="sep"></span>
-  <button id="btnLogo" title="Mostrar fondo / logo (F8)">F8 Fondo</button>
-  <button id="btnHide" title="Ocultar la letra (F9)">F9 Sin letra</button>
-  <button id="btnBlack" title="Pantalla en negro (F10)">F10 Negro</button>
-  <button id="btnClear" title="Salir de la presentación (Esc)">Esc Salir</button>
+  <div class="hgroup">
+    <button id="btnLogo" title="Mostrar fondo / logo (F8)"><b>F8</b><span class="lb">Fondo</span></button>
+    <button id="btnHide" title="Ocultar la letra (F9)"><b>F9</b><span class="lb">Sin letra</span></button>
+    <button id="btnBlack" title="Pantalla en negro (F10)"><b>F10</b><span class="lb">Negro</span></button>
+    <button id="btnClear" title="Salir de la presentación (Esc)"><b>Esc</b><span class="lb">Salir</span></button>
+  </div>
   <span class="sep"></span>
   <span class="msggroup"><input id="stageMsg" placeholder="Mensaje al retorno…">
   <button id="btnMsgShow" title="Mostrar el mensaje en el retorno">▶</button>
   <button id="btnMsgClear" title="Sacar el mensaje del retorno">⏹</button></span>
   <span class="grow"></span>
-  <button id="btnPhones" title="Controlar desde el celular o la tablet, página del predicador y OBS">📱 Control celular</button>
-  <button id="btnSettings" title="Configuración">⚙ Configuración</button>
+  <div class="hgroup hright">
+    <button id="btnView" title="Elegir qué secciones se ven en la pantalla"><i>▦</i><span class="lb lb2">Vista</span></button>
+    <button id="btnPhones" title="Controlar desde el celular o la tablet, página del predicador y OBS"><i>📱</i><span class="lb lb2">Control celular</span></button>
+    <button id="btnSettings" title="Configuración"><i>⚙</i><span class="lb lb2">Configuración</span></button>
+  </div>
 </header>
 
 <main>
@@ -42,16 +49,20 @@
   </section>
 
   <section id="center" class="panel" data-p="slides" data-name="Diapositivas">
-    <div id="itemHead"><h2 id="itemTitle"></h2><div id="slZoom" title="Tamaño de las diapositivas (también Ctrl + rueda del mouse)"><button data-z="-">−</button><input type="range" id="slZoomR" min="150" max="560" step="10"><button data-z="+">+</button></div><div id="itemActions"></div></div>
+    <div id="itemHead"><h2 id="itemTitle"></h2><button id="btnTheme" class="theme-btn" title="Elegir el tema (fondo y letra) para todo"><i>🎨</i><span class="lb">Tema: <b id="themeName">—</b></span><span class="car">▾</span></button><div id="slZoom" title="Tamaño de las diapositivas (también Ctrl + rueda del mouse)"><button data-z="-">−</button><input type="range" id="slZoomR" min="150" max="560" step="10"><button data-z="+">+</button></div><div id="itemActions"></div></div>
     <div id="slides"></div>
     <div id="themeStrip" hidden></div>
   </section>
 
-  <section id="right" class="panel" data-p="live" data-name="En vivo">
+  <section id="right" class="panel" data-p="live" data-name="Vista en vivo">
     <div class="panel-title">EN VIVO · PROYECTOR</div>
     <div class="pv-wrap"><div id="preview" class="pv"></div></div>
     <label class="chk"><input type="checkbox" id="showStagePv"> Ver retorno</label>
     <div class="pv-wrap" id="stagePvWrap" hidden><div id="stagePv" class="pv stagepv"></div></div>
+  </section>
+
+  <section id="ctrlPanel" class="panel" data-p="ctrl" data-name="Controles en vivo">
+    <div class="panel-title">CONTROLES</div>
     <div class="clearbar">
       <button id="clrText" title="Saca la letra y deja el fondo del tema">✕ Texto</button>
       <button id="clrMedia" title="Saca la imagen, video, PDF o pantalla compartida">✕ Medio</button>
@@ -78,7 +89,7 @@
     <div id="setlist"></div>
   </section>
 
-  <section id="bar">
+  <section id="bar" class="panel" data-p="bar" data-name="Barra en vivo">
     <div class="bar-top">
       <span id="elapsed">00:00</span>
       <button class="hint" data-k="F8"><b>F8</b> fondo</button><button class="hint" data-k="F9"><b>F9</b> sin letra</button><button class="hint" data-k="F10"><b>F10</b> negro</button><button class="hint" data-k="Escape"><b>ESC</b> salir</button>
