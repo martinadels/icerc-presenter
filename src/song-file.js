@@ -21,6 +21,7 @@ function toText(buf) {
   const u = buf.toString('utf8');
   return /\uFFFD/.test(u) ? buf.toString('latin1') : u;
 }
+const entropy = buf => { const c = new Array(256).fill(0); for (const x of buf) c[x]++; return -c.reduce((h, v) => v ? h + v / buf.length * Math.log2(v / buf.length) : h, 0); };
 const isBinary = buf => { let bad = 0; const n = Math.min(buf.length, 2000); for (let i = 0; i < n; i++) { const c = buf[i]; if (c < 9 || (c > 13 && c < 32)) bad++; } return n && bad / n > 0.1; };
 
 // ---------- JSON ----------
@@ -108,6 +109,12 @@ function parse(buf, name = '', depth = 0, out = { songs: [], format: '', warning
   // GZIP / ZLIB
   if (buf[0] === 0x1F && buf[1] === 0x8B) { setFmt('gzip'); try { return parse(zlib.gunzipSync(buf), name, depth + 1, out); } catch { } }
   if (buf[0] === 0x78 && [0x01, 0x5E, 0x9C, 0xDA].includes(buf[1])) { try { const d = zlib.inflateSync(buf); setFmt('zlib'); return parse(d, name, depth + 1, out); } catch { } }
+  // .mufl / .muf cifrados por Holyrics: bloques de 16 bytes sin ninguna estructura reconocible
+  if (/\.(mufl|muf)$/i.test(name) && buf.length % 16 === 0 && entropy(buf) > 7.5) {
+    setFmt('cifrado');
+    out.warnings.push(`${path.basename(name)}: Holyrics guarda este archivo cifrado y solo Holyrics lo puede abrir. Exportá las canciones desde Holyrics en JSON (como el archivo de 182 canciones que ya importaste) o copiá la letra y usá “🌐 Buscar en internet” → “📋 Pegar del portapapeles”.`);
+    return out;
+  }
   // objetos de Java serializados (Holyrics está hecho en Java)
   if (buf[0] === 0xAC && buf[1] === 0xED) setFmt('java');
   if ((buf[0] === 0xAC && buf[1] === 0xED) || isBinary(buf)) {
@@ -138,7 +145,7 @@ function readSongFile(file) {
   const buf = fs.readFileSync(file);
   const r = parse(buf, path.basename(file));
   r.songs = r.songs.filter(s => s && s.title && s.text).map(s => ({ ...s, title: String(s.title).trim(), text: s.text }));
-  if (!r.songs.length) r.warnings.push(`${path.basename(file)}: no se encontraron canciones (formato no reconocido; primeros bytes ${buf.slice(0, 8).toString('hex')}).`);
+  if (!r.songs.length && r.format !== 'cifrado') r.warnings.push(`${path.basename(file)}: no se encontraron canciones (formato no reconocido; primeros bytes ${buf.slice(0, 8).toString('hex')}).`);
   return r;
 }
 module.exports = { readSongFile, parse };
