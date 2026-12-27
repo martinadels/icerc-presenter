@@ -289,8 +289,7 @@
         if (layout === 'panel') { const t = c.ref ? c.ref.split(' · ')[0] : (st.title || ''); html = (t ? `<div class="o-ptitle">${esc(t)}</div>` : '') + html; ref = ''; }
       }
       if (c.kind === 'list') {
-        const items = c.items || [], tag = c.numbered === false ? 'ul' : 'ol';
-        html = (c.title ? `<div class="o-ltitle">${esc(c.title)}</div>` : '') + `<${tag} class="o-list${items.length > 7 ? ' two' : ''}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</${tag}>`;
+        html = listHTML(c);
       }
       if (c.kind === 'countdown') html = (c.title ? `<div class="cd-title">${esc(c.title)}</div>` : '') + `<div class="cd-time" data-end="${c.end}">${fmtCountdown(c.end)}</div>`;
     }
@@ -395,6 +394,13 @@
     }
   }
 
+  // lista de canciones (proyector y retorno): columnas según la cantidad
+  function listHTML(c) {
+    const items = c.items || [], tag = c.numbered === false ? 'ul' : 'ol';
+    const cols = items.length > 16 ? ' three' : items.length > 7 ? ' two' : '';
+    return (c.title ? `<div class="o-ltitle">${esc(c.title)}</div>` : '') + `<${tag} class="o-list${cols}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</${tag}>`;
+  }
+
   // ---------- Retorno ----------
   const STAGE_DEFAULT = { notation: 'asis', showMedia: true, showChords: true, showNext: true, showClock: true, showTimer: true, showLabel: true, upper: false, scale: 100, textColor: '#ffffff', chordColor: '#ffcc33', bgColor: '#000000', nextColor: '#8fa3b3', font: 'Segoe UI, Arial, sans-serif' };
   function renderStage(root, st, cfg, opts = {}) {
@@ -421,7 +427,8 @@
     else if (c.kind === 'text') html = c.rows ? rowsHTML(c.rows, cfg.notation) : esc(c.text).replace(/\n/g, '<br>') + (c.ref ? `<div class="s-ref">${esc(c.ref)}</div>` : '');
     else if (c.kind === 'media') html = '<div class="s-media"></div>';
     else if (c.kind === 'capture') html = `<span class="s-dim">[Pantalla compartida] ${esc(c.name || '')}</span>`;
-    else if (c.kind === 'list') html = (c.title ? `<div class="s-ref" style="margin:0 0 .3em">${esc(c.title)}</div>` : '') + (c.items || []).map((t, i) => `${c.numbered === false ? '•' : (i + 1) + '.'} ${esc(t)}`).join('<br>');
+    // lista de canciones: igual que en el proyector (en 2 o 3 columnas si son muchas)
+    else if (c.kind === 'list') html = listHTML(c);
     else if (c.kind === 'countdown') html = `<span class="cd-time" data-end="${c.end}">${fmtCountdown(c.end)}</span>`;
     else html = st.logo ? '<span class="s-dim">— FONDO / LOGO —</span>' : '';
     inner.style.textTransform = cfg.upper ? 'uppercase' : 'none';

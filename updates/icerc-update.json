@@ -1,7 +1,7 @@
 {
- "version": "1.5.3",
+ "version": "1.5.4",
  "minShell": "1.5.0",
- "sha256": "ed97c98950f3811aff06fbc5494351f5a58e188cbfe178bcb23a23861d84c07e",
- "notes": "Clic derecho con Editar en todos lados (culto, barra de diapositivas, temas, contadores, listas); el retorno se abre solo únicamente con 3 pantallas",
- "date": "2026-12-27T00:33:49.509Z"
+ "sha256": "65b6cf34eb412c13073223136fe1856f458f0d2ab4ad86afcf748b0e5e2af5c2",
+ "notes": "La lista de canciones se ve en el retorno igual que en el proyector (2 o 3 columnas)",
+ "date": "2026-12-27T00:50:58.533Z"
 }
