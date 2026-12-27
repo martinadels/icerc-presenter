@@ -310,6 +310,19 @@ function renderBar() {
 setInterval(() => { $('#elapsed').textContent = liveItem ? CP.fmtTime(Date.now() - liveStart) : '00:00'; }, 500);
 
 // ---------- Centro ----------
+// tamaño de las miniaturas: se elige con − / + / barra o Ctrl + rueda, y se recuerda
+function slideSize(v) {
+  let w = +v || +localStorage.getItem('icerc-slw') || 240; w = Math.max(150, Math.min(560, w));
+  try { localStorage.setItem('icerc-slw', w); } catch { }
+  $('#slides').style.setProperty('--slw', w + 'px'); const r = $('#slZoomR'); if (r) r.value = w;
+  return w;
+}
+(function initSlideZoom() {
+  const z = $('#slZoom'); if (!z) return; slideSize();
+  z.querySelectorAll('button').forEach(b => b.onclick = () => slideSize(+$('#slZoomR').value + (b.dataset.z === '+' ? 40 : -40)));
+  $('#slZoomR').oninput = e => slideSize(e.target.value);
+  $('#slides').addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); slideSize(+$('#slZoomR').value + (e.deltaY < 0 ? 20 : -20)); }, { passive: false });
+})();
 async function selectItem(it, fromSet = -1) { selected = it; selFromSet = fromSet; await renderCenter(); renderSetlist(); if (tab !== 'bible') renderTab(); }
 
 function miniSlide(s, i, slides, it) {
