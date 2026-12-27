@@ -72,7 +72,7 @@ function itemTitle(it) {
 }
 
 function themeFor(it) {
-  const m = S().main;
+  const m = (db.settings && db.settings.main) || DEFAULTS.main;
   let id = m.defaultTheme;
   if (it?.type === 'song') { const so = findSong(it.id); if (so?.ownOn && so.themeId) id = so.themeId; }
   if (it?.type === 'songlist') id = m.defaultTheme;
@@ -126,7 +126,6 @@ async function slidesOf(it) {
     return (a.body || a.title).split(/\n\s*\n/).filter(p => p.trim()).map(p => ({ label: a.title, text: p.trim() }));
   }
   if (it.type === 'media') { const m = findMedia(it.id); return m ? [{ label: m.kind === 'video' ? 'Video' : 'Imagen', media: m, text: m.name }] : []; }
-  if (['songlist', 'countdown', 'text', 'bible'].includes(it.type) && editItemFor(it)) L.push('-', editItemFor(it));
   if (it.type === 'pres') { const p = findPres(it.id); return p ? p.pages.map((u, i) => ({ label: 'Página ' + (i + 1), media: { kind: 'image', url: u, name: p.name }, text: '' })) : []; }
   if (it.type === 'countdown') return [{ label: 'Contador', countdown: it, text: itemTitle(it) }];
   if (it.type === 'text') return [{ label: it.title || 'Texto', text: it.text || '' }];
@@ -239,6 +238,7 @@ function buildOut(n) {
 }
 let lastOut = null;
 async function push() {
+  if (!db.settings || !db.settings.main) return;
   if (desktopShown && (live.content?.kind !== 'none' || live.logo || live.black)) { desktopShown = false; window.api.showOutput?.('main'); }
   const n = await nextInfo();
   const out = buildOut(n);
@@ -1083,6 +1083,7 @@ function itemMenu(e, it) {
   if (it.type === 'song') { const so = findSong(it.id); if (so) L.push('-', ['✎ Editar canción', () => editSong(so)], ['⧉ Duplicar', () => { db.songs.push(dupItem(db.songs, so, 'title')); save('songs'); renderTab(); }], ['🗑 Borrar canción', () => { if (confirm('¿Borrar “' + so.title + '”?')) { db.songs = db.songs.filter(x => x !== so); save('songs'); renderTab(); } }, 1]); }
   if (it.type === 'media') { const m = findMedia(it.id); if (m) L.push('-', ['⚙ Ajustar a la pantalla…', () => editMediaFit(m)], ['🗑 Quitar de Medios', () => { if (confirm('¿Quitar de la biblioteca?')) { db.media = db.media.filter(x => x !== m); save('media'); renderTab(); } }, 1]); }
   if (it.type === 'announcement') { const a = findAnn(it.id); if (a) L.push('-', ['✎ Editar anuncio', () => editAnn(a)], ...(a.image ? [['⚙ Ajustar la imagen…', () => editAnnFit(a)]] : []), ['⧉ Duplicar', () => { db.announcements.push(dupItem(db.announcements, a, 'title')); save('announcements'); renderTab(); }], ['🗑 Borrar anuncio', () => delAnn(a), 1]); }
+  if (['songlist', 'countdown', 'text', 'bible'].includes(it.type) && editItemFor(it)) L.push('-', editItemFor(it));
   if (it.type === 'pres') { const p = findPres(it.id); if (p) L.push('-', ['🗑 Quitar presentación', () => { if (confirm('¿Quitar presentación?')) { db.presentations = db.presentations.filter(x => x !== p); save('presentations'); renderTab(); } }, 1]); }
   ctxMenu(e, L);
 }
@@ -1766,8 +1767,16 @@ function handleKey(k) {
 }
 document.addEventListener('keydown', e => {
   if (modalOpen()) { if (e.key === 'Escape') { if (!$('#modal2').classList.contains('hidden')) closeModal2(); else closeModal(); } return; }
-  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
-  if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+  // solo cuenta como “escribiendo” un cuadro de texto (no la barra de tamaño, casillas, menús ni botones)
+  const ae = document.activeElement;
+  const typing = !!ae && (ae.tagName === 'TEXTAREA' || ae.isContentEditable || (ae.tagName === 'INPUT' && !/^(range|checkbox|radio|color|button|submit|file)$/i.test(ae.type)));
+  if (typing) {
+    // Esc y F8 / F9 / F10 funcionan siempre, aunque el cursor esté en un buscador
+    if (e.key === 'Escape') { ae.blur(); e.preventDefault(); handleKey(e); }
+    else if (['F8', 'F9', 'F10'].includes(e.key)) { e.preventDefault(); handleKey(e); }
+    return;
+  }
+  if (ae && ae.tagName !== 'BODY' && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', ' ', 'PageDown', 'PageUp'].includes(e.key)) ae.blur();
   // En la Biblia, escribir letras abre el buscador rápido
   if (tab === 'bible' && /^[a-zA-Záéíóúñ]$/.test(e.key) && $('#bLocate')) { $('#bLocate').focus(); return; }
   if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'F8', 'F9', 'F10'].includes(e.key)) e.preventDefault();

@@ -24,3 +24,7 @@ Ojo: las dependencias de node (ws, qrcode, adm-zip, pdfjs-dist) se toman de la i
 
 ## Pruebas
 Headless con `xvfb-run` + scripts de electron que hacen `require('src/main.js')` (o `src/boot.js` con un package.json de versión fija para probar actualizaciones).
+
+## Antes de publicar una actualización
+Correr `build/test-regresion.js` (prueba la Biblia, Esc/F8/F9/F10, flechas, culto, temas, configuración, retorno, estudio y control celular). Uso: `xvfb-run -a npx electron --no-sandbox build/test-regresion.js` (ajustar las rutas de arriba del archivo). Todo tiene que dar OK. En la 1.5.3 una línea pegada en el lugar equivocado rompió la Biblia sin que nadie lo notara.
+Nunca usar `sed -i "$(grep -n ...)s/..."`: si el grep no encuentra nada, sed modifica TODAS las líneas.
