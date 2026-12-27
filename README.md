@@ -9,11 +9,11 @@ Programa de proyección para la iglesia ICERC (estilo ProPresenter / Holyrics), 
 
 ## Descargar
 
-Los instaladores están en **[Releases](https://github.com/martinadels/icerc-presenter/releases)**.
+Los instaladores se instalan una sola vez (Windows: `ICERC-Presenter-Setup-1.5.1.exe`, Mac: `ICERC-Presenter-1.5.1-Mac.zip`). Después, las mejoras llegan solas.
 
 ## Actualizaciones
 
-El programa revisa este repositorio al abrirse y cada 6 horas. Cuando se publica una versión nueva,
+El programa revisa la carpeta `updates/` de este repositorio al abrirse y cada 6 horas. Cuando se publica una versión nueva,
 la descarga sola y la aplica la próxima vez que se abre, sin reinstalar y sin tocar canciones ni configuración.
 Si una actualización falla al abrir, vuelve sola a la última versión que funcionaba.
 
