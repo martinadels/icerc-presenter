@@ -126,6 +126,7 @@ async function slidesOf(it) {
     return (a.body || a.title).split(/\n\s*\n/).filter(p => p.trim()).map(p => ({ label: a.title, text: p.trim() }));
   }
   if (it.type === 'media') { const m = findMedia(it.id); return m ? [{ label: m.kind === 'video' ? 'Video' : 'Imagen', media: m, text: m.name }] : []; }
+  if (['songlist', 'countdown', 'text', 'bible'].includes(it.type) && editItemFor(it)) L.push('-', editItemFor(it));
   if (it.type === 'pres') { const p = findPres(it.id); return p ? p.pages.map((u, i) => ({ label: 'Página ' + (i + 1), media: { kind: 'image', url: u, name: p.name }, text: '' })) : []; }
   if (it.type === 'countdown') return [{ label: 'Contador', countdown: it, text: itemTitle(it) }];
   if (it.type === 'text') return [{ label: it.title || 'Texto', text: it.text || '' }];
@@ -206,7 +207,13 @@ async function autoOpen() {
   const g = S().general;
   if (!g.autoOpen) return;
   if (!outStatusCache.main) outStatus(await window.api.openOutput('main', S().screens.main));
-  if (g.autoOpenStage && !outStatusCache.stage && S().screens.stage) outStatus(await window.api.openOutput('stage', S().screens.stage));
+  // el retorno se abre solo únicamente si hay una 3.ª pantalla (compu + proyector + retorno) y está asignada a otra pantalla que el proyector
+  if (g.autoOpenStage && !outStatusCache.stage && S().screens.stage) {
+    const ds = await window.api.displays().catch(() => []);
+    const st = String(S().screens.stage), mn = String(S().screens.main || '');
+    const stageOk = ds.length >= 3 && ds.some(d => String(d.id) === st && !d.primary) && st !== mn;
+    if (stageOk) outStatus(await window.api.openOutput('stage', S().screens.stage));
+  }
   window.api.focusControl();
 }
 
@@ -294,6 +301,7 @@ function renderBar() {
     const txt = s.media ? (s.media.kind === 'video' ? '🎬 ' : '🖼 ') + (s.media.name || '') : s.text;
     d.innerHTML = (s.label && !s.isTitle ? `<span class="lb">${esc(s.label)}</span>` : '') + (chords ? `<div class="cc">${esc(chords)}</div>` : '') + `<div class="ct">${esc(txt).replace(/\n/g, '<br>')}</div><div class="cn">${slideNum(liveSlides, i)}</div>`;
     d.onclick = () => goLive(liveItem, i, liveFromSet);
+    d.oncontextmenu = e => { const it = liveItem; ctxMenu(e, [['▶ Al aire esta diapositiva', () => goLive(it, i, liveFromSet)], ...(editItemFor(it, liveFromSet) ? [editItemFor(it, liveFromSet)] : []), '-', ['✕ Sacar el texto del aire', clearText], ['✕ Sacar el medio', clearMedia], ['⏹ Sacar todo', exitPresentation]]); };
     box.appendChild(d);
   });
   const cur = box.querySelector('.cell.live');
@@ -340,9 +348,7 @@ async function renderCenter() {
   slides.forEach((s, i) => {
     const d = miniSlide(s, i, slides, it); d.onclick = () => goLive(it, i, selFromSet);
     d.oncontextmenu = e => ctxMenu(e, [['▶ Al aire esta diapositiva', () => goLive(it, i, selFromSet)],
-      ...(it.type === 'song' && findSong(it.id) ? [['✎ Editar canción', () => editSong(findSong(it.id))]] : []),
-      ...(it.type === 'media' && findMedia(it.id) ? [['⚙ Ajustar a la pantalla…', () => editMediaFit(findMedia(it.id))]] : []),
-      ...(it.type === 'announcement' && findAnn(it.id) ? [['✎ Editar anuncio', () => editAnn(findAnn(it.id))]] : []),
+      ...(editItemFor(it, selFromSet) ? [editItemFor(it, selFromSet)] : []),
       ...(selFromSet < 0 ? [['＋ Agregar al culto', () => addToSet(it)]] : []), '-',
       ['✕ Sacar el texto del aire', clearText], ['⏹ Sacar todo', exitPresentation]]);
     box.appendChild(d);
@@ -378,6 +384,7 @@ function renderThemeStrip() {
     requestAnimationFrame(() => CP.renderMain(d.querySelector('.ts-pv'), { theme: t, content: { kind: 'text', text: 'Cuán grande es Él' } }, { thumb: true }));
     d.onclick = () => setGlobalTheme(t.id);
     d.ondblclick = () => editTheme(t);
+    d.oncontextmenu = e => themeMenu(e, t);
   }
   const add = document.createElement('div'); add.className = 'ts-it add'; add.innerHTML = '<div class="ts-pv">＋</div><span>Nuevo tema</span>';
   add.onclick = () => { document.querySelector('[data-tab=themes]').click(); $('#thNew').click(); }; items.appendChild(add);
@@ -424,9 +431,8 @@ function renderSetlist() {
     d.oncontextmenu = e => ctxMenu(e, [['▶ Al aire', () => goLive(it, 0, i)], ['👁 Ver diapositivas', () => selectItem(it, i)], '-',
       ['▲ Subir', () => { if (i > 0) { set.items.splice(i - 1, 0, set.items.splice(i, 1)[0]); save('setlists'); renderSetlist(); } }],
       ['▼ Bajar', () => { if (i < set.items.length - 1) { set.items.splice(i + 1, 0, set.items.splice(i, 1)[0]); save('setlists'); renderSetlist(); } }],
-      ...(it.type === 'song' && findSong(it.id) ? [['✎ Editar canción', () => editSong(findSong(it.id))]] : []),
-      ...(it.type === 'media' && findMedia(it.id) ? [['⚙ Ajustar a la pantalla…', () => editMediaFit(findMedia(it.id))]] : []),
-      ...(it.type === 'announcement' && findAnn(it.id) ? [['✎ Editar anuncio', () => editAnn(findAnn(it.id))]] : []),
+      ...(editItemFor(it, i) ? [editItemFor(it, i)] : []),
+      ['⧉ Duplicar en el culto', () => { set.items.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); save('setlists'); renderSetlist(); }],
       '-', ['✕ Quitar del culto', () => { set.items.splice(i, 1); if (selFromSet === i) selFromSet = -1; save('setlists'); renderSetlist(); }, 1]]);
     d.ondragover = e => { e.preventDefault(); d.classList.add('drop-before'); };
     d.ondragleave = () => d.classList.remove('drop-before');
@@ -1008,6 +1014,29 @@ function ctxMenu(e, items) {
 document.addEventListener('pointerdown', e => { const m = $('#ctxMenu'); if (m && !m.hidden && !e.target.closest('#ctxMenu')) m.hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ctxMenu') && !$('#ctxMenu').hidden) $('#ctxMenu').hidden = true; }, true);
 function dupItem(list, x, key) { const c = JSON.parse(JSON.stringify(x)); c.id = uid(); c[key] = (c[key] || '') + ' (copia)'; return c; }
+// “Editar” para cualquier tipo de ítem (canción, anuncio, medio, lista, contador, texto, Biblia)
+function editItemFor(it, setIdx = -1) {
+  if (!it) return null;
+  if (it.type === 'song' && findSong(it.id)) return ['✎ Editar canción', () => editSong(findSong(it.id))];
+  if (it.type === 'announcement' && findAnn(it.id)) return ['✎ Editar anuncio', () => editAnn(findAnn(it.id))];
+  if (it.type === 'media' && findMedia(it.id)) return ['⚙ Ajustar a la pantalla…', () => editMediaFit(findMedia(it.id))];
+  if (it.type === 'songlist') return ['✎ Editar lista de canciones', () => editSongList(it, setIdx)];
+  if (it.type === 'countdown') return ['✎ Editar contador', async () => {
+    const t = await askText('Editar contador', 'Título (ej.: Comenzamos en)', it.title || ''); if (t === null) return;
+    const m = await askText('Editar contador', 'Minutos (o una hora, ej.: 19:30)', it.until || String(it.minutes || 5)); if (m === null) return;
+    it.title = t; if (/^\d{1,2}:\d{2}$/.test(m.trim())) { it.until = m.trim(); delete it.minutes; } else { it.minutes = Math.max(1, +m || 5); delete it.until; }
+    save('setlists'); renderSetlist(); if (sameItem(liveItem, it)) goLive(it, 0, liveFromSet);
+  }];
+  if (it.type === 'text') return ['✎ Editar texto', async () => { const t = await askText('Editar texto', 'Texto', it.text || ''); if (t === null) return; it.text = t; save('setlists'); renderSetlist(); if (sameItem(liveItem, it)) goLive(it, 0, liveFromSet); }];
+  if (it.type === 'bible') return ['📖 Abrir en la Biblia', async () => { const b = await primaryBible(); if (!b) return; const bi = b.books.findIndex(k => k.num === it.bookNum); if (bi >= 0) { bnav.book = bi; bnav.chapter = it.chapter; bnav.verse = it.from ?? 0; } tab = 'bible'; document.querySelector('[data-tab=bible]')?.click(); }];
+  return null;
+}
+function themeMenu(e, t) {
+  ctxMenu(e, [['✔ Usar para todo', () => setGlobalTheme(t.id)], ['✎ Editar tema', () => editTheme(t)],
+    ['⧉ Duplicar', () => { const c = { ...JSON.parse(JSON.stringify(t)), id: uid(), name: t.name + ' (copia)' }; db.themes.push(c); save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); }],
+    ['✎ Renombrar', async () => { const n = await askText('Renombrar tema', 'Nombre', t.name); if (n) { t.name = n; save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); } }], '-',
+    ['🗑 Borrar tema', () => { if (db.themes.length > 1 && confirm('¿Borrar el tema “' + t.name + '”?')) { db.themes = db.themes.filter(x => x !== t); save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); } }, 1]]);
+}
 function itemMenu(e, it) {
   const L = [['▶ Al aire', () => goLive(it, 0)], ['👁 Ver diapositivas', () => selectItem(it)], ['＋ Agregar al culto', () => addToSet(it)]];
   if (it.type === 'song') { const so = findSong(it.id); if (so) L.push('-', ['✎ Editar canción', () => editSong(so)], ['⧉ Duplicar', () => { db.songs.push(dupItem(db.songs, so, 'title')); save('songs'); renderTab(); }], ['🗑 Borrar canción', () => { if (confirm('¿Borrar “' + so.title + '”?')) { db.songs = db.songs.filter(x => x !== so); save('songs'); renderTab(); } }, 1]); }
@@ -1053,6 +1082,7 @@ function tabThemes(body) {
     d.innerHTML = `<div class="pv"></div><div class="nm">${S().main.defaultTheme === t.id ? '⭐ ' : ''}${esc(t.name)}</div><div class="acts"></div>`;
     d.querySelector('.acts').append(btn('⭐', () => { S().main.defaultTheme = t.id; save('settings'); renderTab(); push(); }), btn('⧉', () => { const c = { ...JSON.parse(JSON.stringify(t)), id: uid(), name: t.name + ' (copia)' }; db.themes.push(c); save('themes'); renderTab(); }), btn('🗑', () => { if (db.themes.length > 1 && confirm('¿Borrar tema?')) { db.themes = db.themes.filter(x => x !== t); save('themes'); renderTab(); } }));
     d.onclick = () => editTheme(t);
+    d.oncontextmenu = e => themeMenu(e, t);
     g.appendChild(d);
     requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: 'Cuan grande es Él\nCuan grande es Él' } }, { thumb: true }));
   }
@@ -1416,7 +1446,7 @@ async function openSettings(startTab = 'general') {
     if (stab === 'general') {
       body.innerHTML = card('En vivo',
         row('Abrir el proyector solo', 'Al mandar algo al aire, si el proyector está cerrado se abre.', sw('autoOpen')) +
-        row('…y también el retorno', 'Solo si el retorno tiene una pantalla asignada.', sw('autoOpenStage')) +
+        row('…y también el retorno', 'Solo si hay 3 pantallas (compu, proyector y retorno) y el retorno tiene su propia pantalla asignada. Con 2 pantallas se abre solo con el botón Retorno.', sw('autoOpenStage')) +
         row('Doble clic manda al aire', 'Si lo apagás, el doble clic solo muestra las diapositivas.', sw('liveOnDblClick')) +
         row('Tecla Esc (salir)', 'Qué muestra el proyector al apretar Esc. Al pasar algo de nuevo, el proyector vuelve solo.', selx('escAction', [['desktop', 'La pantalla de la compu (oculta el proyector)'], ['clear', 'El fondo del tema']])) +
         row('Al terminar un ítem del culto', 'Qué pasa al avanzar después de la última diapositiva.', selx('endAction', [['next', 'Pasar al siguiente ítem del culto'], ['stay', 'Quedarse en la última diapositiva']]))) +

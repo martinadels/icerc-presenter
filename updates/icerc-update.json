@@ -1,7 +1,7 @@
 {
- "version": "1.5.2",
+ "version": "1.5.3",
  "minShell": "1.5.0",
- "sha256": "2db96b81b58290ac513823c4b06bc2ee308c7441949ba4c375287bd10af0eaa6",
- "notes": "El retorno ya no se abre solo si no hay una tercera pantalla",
- "date": "2026-12-27T00:29:33.195Z"
+ "sha256": "ed97c98950f3811aff06fbc5494351f5a58e188cbfe178bcb23a23861d84c07e",
+ "notes": "Clic derecho con Editar en todos lados (culto, barra de diapositivas, temas, contadores, listas); el retorno se abre solo únicamente con 3 pantallas",
+ "date": "2026-12-27T00:33:49.509Z"
 }
