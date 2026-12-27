@@ -206,7 +206,13 @@ async function autoOpen() {
   const g = S().general;
   if (!g.autoOpen) return;
   if (!outStatusCache.main) outStatus(await window.api.openOutput('main', S().screens.main));
-  if (g.autoOpenStage && !outStatusCache.stage && S().screens.stage) outStatus(await window.api.openOutput('stage', S().screens.stage));
+  // el retorno se abre solo únicamente si hay una 3.ª pantalla (compu + proyector + retorno) y está asignada a otra pantalla que el proyector
+  if (g.autoOpenStage && !outStatusCache.stage && S().screens.stage) {
+    const ds = await window.api.displays().catch(() => []);
+    const st = String(S().screens.stage), mn = String(S().screens.main || '');
+    const stageOk = ds.length >= 3 && ds.some(d => String(d.id) === st && !d.primary) && st !== mn;
+    if (stageOk) outStatus(await window.api.openOutput('stage', S().screens.stage));
+  }
   window.api.focusControl();
 }
 
@@ -1417,7 +1423,7 @@ async function openSettings(startTab = 'general') {
     if (stab === 'general') {
       body.innerHTML = card('En vivo',
         row('Abrir el proyector solo', 'Al mandar algo al aire, si el proyector está cerrado se abre.', sw('autoOpen')) +
-        row('…y también el retorno', 'Solo si el retorno tiene una pantalla asignada.', sw('autoOpenStage')) +
+        row('…y también el retorno', 'Solo si hay 3 pantallas (compu, proyector y retorno) y el retorno tiene su propia pantalla asignada. Con 2 pantallas se abre solo con el botón Retorno.', sw('autoOpenStage')) +
         row('Doble clic manda al aire', 'Si lo apagás, el doble clic solo muestra las diapositivas.', sw('liveOnDblClick')) +
         row('Tecla Esc (salir)', 'Qué muestra el proyector al apretar Esc. Al pasar algo de nuevo, el proyector vuelve solo.', selx('escAction', [['desktop', 'La pantalla de la compu (oculta el proyector)'], ['clear', 'El fondo del tema']])) +
         row('Al terminar un ítem del culto', 'Qué pasa al avanzar después de la última diapositiva.', selx('endAction', [['next', 'Pasar al siguiente ítem del culto'], ['stay', 'Quedarse en la última diapositiva']]))) +

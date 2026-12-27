@@ -1,7 +1,7 @@
 {
- "version": "1.5.1",
+ "version": "1.5.2",
  "minShell": "1.5.0",
- "sha256": "252ca2004e2892dc84e2400e16f35099767a371462e3d59187deee46071f94d8",
- "notes": "Versión final con actualizaciones automáticas, importar canciones eligiendo una por una",
- "date": "2026-12-27T00:12:22.245Z"
+ "sha256": "2db96b81b58290ac513823c4b06bc2ee308c7441949ba4c375287bd10af0eaa6",
+ "notes": "El retorno ya no se abre solo si no hay una tercera pantalla",
+ "date": "2026-12-27T00:29:33.195Z"
 }
