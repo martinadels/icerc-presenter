@@ -269,19 +269,18 @@ ipcMain.handle('fonts:import', async () => {
   });
 });
 ipcMain.handle('songs:importFiles', async () => {
-  const r = await dialog.showOpenDialog(control, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Letras (Holyrics .txt / .json, ChordPro)', extensions: ['txt', 'json', 'cho', 'chordpro', 'pro'] }] });
-  if (r.canceled) return [];
-  return r.filePaths.flatMap(f => {
-    // exportación de Holyrics en JSON: muchas canciones en un solo archivo
-    if (path.extname(f).toLowerCase() === '.json') { try { return require('./holyrics-json')(JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''))); } catch { return []; } }
-    let text = fs.readFileSync(f, 'utf8').replace(/^﻿/, '');
-    let title = path.basename(f, path.extname(f));
-    const tm = text.match(/\{(?:title|t):\s*([^}]+)\}/i);
-    if (tm) { title = tm[1].trim(); text = text.replace(/\{[^}]*\}\s*\n?/g, ''); }
-    const lines = text.replace(/\r/g, '').split('\n');
-    if (lines[0] && lines[0].trim().toLowerCase() === title.toLowerCase()) lines.shift();
-    return { title, text: lines.join('\n').trim() };
-  });
+  const r = await dialog.showOpenDialog(control, { properties: ['openFile', 'multiSelections'], filters: [
+    { name: 'Canciones (Holyrics .mufl / .muf / .json / .txt, ChordPro, OpenLyrics)', extensions: ['mufl', 'muf', 'json', 'txt', 'cho', 'chordpro', 'pro', 'xml', 'zip'] },
+    { name: 'Todos los archivos', extensions: ['*'] }] });
+  if (r.canceled) return { songs: [], warnings: [], examine: false };
+  const { readSongFile } = require('./song-file');
+  const songs = [], warnings = [], formats = new Set();
+  for (const f of r.filePaths) {
+    try { const x = readSongFile(f); songs.push(...x.songs.map(s => ({ ...s, source: path.basename(f) }))); warnings.push(...x.warnings); if (x.format) formats.add(x.format); }
+    catch (e) { warnings.push(path.basename(f) + ': ' + e.message); }
+  }
+  const examine = songs.length > 1 || r.filePaths.some(f => /\.(mufl|muf|zip)$/i.test(f)) || warnings.length > 0;
+  return { songs, warnings, examine, formats: [...formats] };
 });
 ipcMain.handle('bible:import', async () => {
   const r = await dialog.showOpenDialog(control, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Biblias (Zefania/OSIS XML, JSON)', extensions: ['xml', 'json', 'osis'] }] });

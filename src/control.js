@@ -493,10 +493,11 @@ function tabSongs(body) {
   $('#songLists').onclick = () => editSongList(null);
   $('#songWeb').onclick = openSongWeb;
   $('#songImp').onclick = async () => {
-    const files = await window.api.importSongs();
-    if (!files.length) return;
-    // con varias canciones (por ejemplo un .json de Holyrics) se eligen una por una antes de importar
-    const picked = files.length > 1 ? await pickSongsToImport(files) : files;
+    const res = await window.api.importSongs();
+    const files = Array.isArray(res) ? res : (res?.songs || []);
+    if (!files.length) { if (res?.warnings?.length) alert('No se pudo importar:\n\n' + res.warnings.join('\n')); return; }
+    // con varias canciones, o con un .mufl de Holyrics, se examinan y eligen antes de importar
+    const picked = (files.length > 1 || res?.examine) ? await pickSongsToImport(files, res?.warnings || []) : files;
     if (!picked?.length) return;
     let n = 0;
     for (const f of picked) { if (f.id && db.songs.some(x => x.id === f.id)) continue; db.songs.push({ id: f.id || uid(), title: f.title, artist: f.artist || '', key: f.key || '', text: f.text }); n++; }
@@ -609,19 +610,23 @@ function openSongWeb() {
 }
 
 // Elegir qué canciones importar de un archivo con muchas
-function pickSongsToImport(files) {
+function pickSongsToImport(files, warnings = []) {
   return new Promise(resolve => {
     const have = new Set(db.songs.map(x => x.id)), haveT = new Set(db.songs.map(x => norm(x.title)));
     const isDup = f => (f.id && have.has(f.id)) || haveT.has(norm(f.title));
     const sel = new Set(files.map((f, i) => isDup(f) ? -1 : i).filter(i => i >= 0));
     let q = '', cur = -1;
     openModal2(`<h3>⇪ Importar canciones</h3>
-      <div class="muted">El archivo tiene <b>${files.length}</b> canciones. Marcá las que quieras traer (las que ya tenés aparecen como “ya está”).</div>
+      <div class="muted">${files.length === 1 ? 'Se encontró <b>1</b> canción' : `Se encontraron <b>${files.length}</b> canciones`}. Marcá las que quieras traer (las que ya tenés aparecen como “ya está”). Tocá una para examinarla y corregirla antes de importar.</div>
+      ${warnings.length ? `<div class="imp-warn">⚠ ${warnings.map(esc).join('<br>⚠ ')}</div>` : ''}
       <div class="imp-grid">
         <div class="imp-col"><div class="toolbar"><input id="ipQ" placeholder="🔎 Buscar por título, artista o letra…"></div>
           <div class="toolbar"><button id="ipAll">Marcar todas</button><button id="ipNone">Ninguna</button><button id="ipNew">Solo las nuevas</button><span class="muted" id="ipN"></span></div>
           <div class="list imp-list" id="ipL"></div></div>
-        <div class="imp-col"><div class="muted">Vista previa</div><pre class="sw-out" id="ipPv">Tocá una canción para ver la letra.</pre></div>
+        <div class="imp-col"><div class="muted">Examinar y corregir</div>
+          <div id="ipEd" hidden><input id="ipT" placeholder="Título"><div class="row2"><input id="ipA" placeholder="Artista / autor"><input id="ipK" placeholder="Tono" style="max-width:90px"></div>
+          <textarea id="ipTx" spellcheck="false"></textarea><div class="muted" id="ipSrc"></div></div>
+          <pre class="sw-out" id="ipPv">Tocá una canción para ver la letra.</pre></div>
       </div>
       <div class="btns"><button id="ipX">Cancelar</button><button class="primary" id="ipOk">Importar</button></div>`, 'wide');
     const draw = () => {
@@ -632,12 +637,20 @@ function pickSongsToImport(files) {
         d.innerHTML = `<input type="checkbox" ${sel.has(i) ? 'checked' : ''}><span class="t">${esc(f.title)}</span>${isDup(f) ? '<span class="s" style="color:#e0b040">ya está</span>' : ''}<span class="s">${esc([f.artist, f.key].filter(Boolean).join(' · '))}</span>`;
         const cb = d.querySelector('input');
         cb.onclick = e => { e.stopPropagation(); cb.checked ? sel.add(i) : sel.delete(i); count(); };
-        d.onclick = () => { cur = i; $('#ipPv').textContent = f.text; box.querySelectorAll('.li').forEach(x => x.classList.remove('sel')); d.classList.add('sel'); };
+        d.onclick = () => { cur = i; show(f); box.querySelectorAll('.li').forEach(x => x.classList.remove('sel')); d.classList.add('sel'); };
         d.ondblclick = () => { cb.checked = !cb.checked; cb.onclick({ stopPropagation() {} }); };
         box.appendChild(d);
       });
       count();
     };
+    const show = f => {
+      $('#ipPv').hidden = true; $('#ipEd').hidden = false;
+      $('#ipT').value = f.title; $('#ipA').value = f.artist || ''; $('#ipK').value = f.key || ''; $('#ipTx').value = f.text;
+      const n = f.text.split(/\n\s*\n/).filter(x => x.trim()).length;
+      $('#ipSrc').textContent = [f.source ? 'Archivo: ' + f.source : '', n + (n === 1 ? ' estrofa' : ' estrofas')].filter(Boolean).join(' · ');
+    };
+    const edit = () => { const f = files[cur]; if (!f) return; f.title = $('#ipT').value.trim() || f.title; f.artist = $('#ipA').value.trim(); f.key = $('#ipK').value.trim(); f.text = $('#ipTx').value; const el = $('#ipL .li.sel .t'); if (el) el.textContent = f.title; };
+    ['#ipT', '#ipA', '#ipK', '#ipTx'].forEach(id => $(id).oninput = edit);
     const count = () => { $('#ipN').textContent = `${sel.size} marcadas`; $('#ipOk').textContent = sel.size ? `Importar ${sel.size}` : 'Importar'; $('#ipOk').disabled = !sel.size; };
     $('#ipQ').oninput = e => { q = e.target.value; draw(); };
     $('#ipAll').onclick = () => { const n = norm(q); files.forEach((f, i) => { if (!n || norm(f.title + ' ' + (f.artist || '') + ' ' + f.text).includes(n)) sel.add(i); }); draw(); };
@@ -646,6 +659,7 @@ function pickSongsToImport(files) {
     $('#ipX').onclick = () => { closeModal2(); resolve(null); };
     $('#ipOk').onclick = () => { closeModal2(); resolve([...sel].sort((a, b) => a - b).map(i => files[i])); };
     draw();
+    if (files.length) { cur = 0; show(files[0]); draw(); }
   });
 }
 
