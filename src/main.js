@@ -268,6 +268,7 @@ ipcMain.handle('fonts:import', async () => {
     return { family: path.basename(f, path.extname(f)).replace(/[-_](Regular|Bold|Medium|Black|Light|SemiBold|ExtraBold)$/i, ''), url: pathToFileURL(dest).href };
   });
 });
+ipcMain.on('ui:theme', (e, v) => { try { require('electron').nativeTheme.themeSource = ['light', 'dark', 'system'].includes(v) ? v : 'system'; } catch { } });
 ipcMain.handle('songs:importFiles', async () => {
   const r = await dialog.showOpenDialog(control, { properties: ['openFile', 'multiSelections'], filters: [
     { name: 'Canciones (Holyrics .mufl / .muf / .json / .txt, ChordPro, OpenLyrics)', extensions: ['mufl', 'muf', 'json', 'txt', 'cho', 'chordpro', 'pro', 'xml', 'zip'] },

@@ -8,7 +8,7 @@ const BM = window.BIBLE_META;
 // ---------- Datos ----------
 const db = { backgrounds: [], songs: [], media: [], announcements: [], setlists: [], themes: [], presentations: [], settings: {} };
 const DEFAULTS = {
-  general: { autoOpen: true, autoOpenStage: true, titleSlide: false, liveOnDblClick: true, endAction: 'next', startWith: 'none', confirmDelete: true, escAction: 'desktop' },
+  general: { autoOpen: true, autoOpenStage: true, titleSlide: false, liveOnDblClick: true, endAction: 'next', startWith: 'none', confirmDelete: true, escAction: 'desktop', uiTheme: 'system' },
   screens: { main: null, stage: null },
   main: { logoUrl: '', defaultTheme: '', bibleTheme: '', preacherTheme: '', layoutSong: 'full', layoutBible: 'full', layoutText: 'full', trans: '300', transType: 'fade' },
   stage: { ...CP.STAGE_DEFAULT },
@@ -308,6 +308,19 @@ function renderBar() {
   if (cur) box.scrollTo({ left: cur.offsetLeft - box.clientWidth / 2 + cur.clientWidth / 2, behavior: 'smooth' });
 }
 setInterval(() => { $('#elapsed').textContent = liveItem ? CP.fmtTime(Date.now() - liveStart) : '00:00'; }, 500);
+
+// ---------- Tema de la app (claro / oscuro / igual al sistema) ----------
+const uiMq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyUiTheme() {
+  const pref = (db.settings && db.settings.general && db.settings.general.uiTheme) || 'system';
+  const mode = pref === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
+  document.documentElement.dataset.ui = mode;
+  try { localStorage.setItem('icerc-ui', mode); } catch { }
+  window.api.setUiTheme?.(pref);
+}
+uiMq.addEventListener('change', () => { if ((S().general.uiTheme || 'system') === 'system') applyUiTheme(); });
+// evita el destello oscuro al abrir: usa el último modo conocido hasta cargar la configuración
+try { const m = localStorage.getItem('icerc-ui'); if (m) document.documentElement.dataset.ui = m; } catch { }
 
 // ---------- Centro ----------
 // tamaño de las miniaturas: se elige con − / + / barra o Ctrl + rueda, y se recuerda
@@ -1472,7 +1485,9 @@ async function openSettings(startTab = 'general') {
     const body = $('#sBody'); body.classList.toggle('show-adv', prefAdv); body.scrollTop = 0;
     const st = S();
     if (stab === 'general') {
-      body.innerHTML = card('En vivo',
+      body.innerHTML = card('Apariencia',
+        row('Tema de la app', 'Colores de esta ventana de control. “Igual al sistema” cambia solo cuando la compu pasa a modo claro u oscuro. No cambia lo que se ve en el proyector.', `<span class="seg ui-seg">${[['system', '💻 Igual al sistema'], ['light', '☀ Claro'], ['dark', '🌙 Oscuro']].map(([v, l]) => `<button data-ui="${v}">${l}</button>`).join('')}</span>`)) +
+        card('En vivo',
         row('Abrir el proyector solo', 'Al mandar algo al aire, si el proyector está cerrado se abre.', sw('autoOpen')) +
         row('…y también el retorno', 'Solo si hay 3 pantallas (compu, proyector y retorno) y el retorno tiene su propia pantalla asignada. Con 2 pantallas se abre solo con el botón Retorno.', sw('autoOpenStage')) +
         row('Doble clic manda al aire', 'Si lo apagás, el doble clic solo muestra las diapositivas.', sw('liveOnDblClick')) +
@@ -1482,6 +1497,10 @@ async function openSettings(startTab = 'general') {
         row('El proyector empieza con', 'Lo que se ve en el proyector apenas se abre.', selx('startWith', [['none', 'Nada (fondo del tema)'], ['logo', 'El fondo / logo (F8)'], ['black', 'Negro (F10)']]))) +
         card('Seguridad', row('Confirmar antes de borrar', 'Pregunta antes de borrar canciones, medios o anuncios.', sw('confirmDelete')), true);
       bindAll(st.general);
+      const segs = body.querySelectorAll('.ui-seg button');
+      const mark = () => segs.forEach(b => b.classList.toggle('on', b.dataset.ui === (st.general.uiTheme || 'system')));
+      segs.forEach(b => b.onclick = () => { st.general.uiTheme = b.dataset.ui; save('settings'); applyUiTheme(); mark(); });
+      mark();
     }
     if (stab === 'layout') {
       const P = window.ICERC_LAYOUT;
@@ -1897,6 +1916,7 @@ window.addEventListener('resize', () => { $('#preview')._init = false; $('#previ
   const s = await window.api.dbGet('settings', {});
   db.settings = { ...DEFAULTS, ...s };
   for (const k of ['general', 'screens', 'main', 'stage', 'obs', 'bible', 'remote', 'keys', 'updates']) db.settings[k] = { ...DEFAULTS[k], ...(s[k] || {}) };
+  applyUiTheme();
   if (db.settings.general.startWith === 'logo') live.logo = true;
   if (db.settings.general.startWith === 'black') live.black = true;
   // Compatibilidad con la versión 0.1

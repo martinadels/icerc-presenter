@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const inv = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 
 contextBridge.exposeInMainWorld('api', {
+  setUiTheme: v => ipcRenderer.send('ui:theme', v),
   dbGet: (n, d) => inv('db:get', n, d),
   dbSet: (n, o) => inv('db:set', n, o),
   displays: () => inv('displays'),

@@ -436,3 +436,48 @@ body.moving-panel main { grid-template-columns: max(var(--lw), 60px) minmax(0, 1
 #ipEd .row2 { display: flex; gap: 6px; }
 #ipEd .row2 input:first-child { flex: 1; }
 #ipTx { min-height: 38vh; resize: vertical; font-family: inherit; font-size: 13px; line-height: 1.45; white-space: pre; }
+
+/* ---------- Tema claro de la app ---------- */
+html[data-ui=light] { --bg:#eef0f4; --panel:#ffffff; --panel2:#f3f4f7; --panel3:#e7e9ee; --line:#d5d9e1; --txt:#1c2230; --dim:#667085; --acc:#1f6fe5; --live:#d93a40; --olive:#7f9e2a; color-scheme: light; }
+html[data-ui=dark] { color-scheme: dark; }
+html[data-ui=light] button:hover { border-color: #b7bdc9; }
+html[data-ui=light] header { background: #ffffff; }
+html[data-ui=light] #bar { background: #e6e8ee; border-top-color: var(--line); }
+html[data-ui=light] .li.sel, html[data-ui=light] .si.sel, html[data-ui=light] .ann.sel { background: #d6e4fb; }
+html[data-ui=light] #pfNav button.on { background: #d6e4fb; color: #10213f; }
+html[data-ui=light] .drop.over, html[data-ui=light] #setlist.dragover, html[data-ui=light] .keycap.rec { background: #e3edfc; }
+html[data-ui=light] .slide:hover { border-color: #a9b1c0; }
+html[data-ui=light] .bar-top #elapsed, html[data-ui=light] .bar-top .hint b { color: #111827; }
+html[data-ui=light] .bar-top .hint { color: #4b5363; }
+html[data-ui=light] .bar-top .hint.on, html[data-ui=light] .bar-top .hint.on b { color: #fff; }
+html[data-ui=light] .cell:hover { background: #dde0e7; }
+html[data-ui=light] .cell .cc { color: #6b7280; }
+html[data-ui=light] .cell .ct { color: #1f2937; }
+html[data-ui=light] .cell .cn { background: #cfd3dc; color: #111827; }
+html[data-ui=light] .cell.live .ct, html[data-ui=light] .cell.live .cn { color: #fff; }
+html[data-ui=light] .cell.live .cn { background: #4d6217; }
+html[data-ui=light] .cell .lb { color: #8a909c; }
+html[data-ui=light] .stagepv { border-color: #b8bec9; }
+html[data-ui=light] .clearbar .danger { background: #fde2e3; color: #9b1c22; }
+html[data-ui=light] #tShow { color: #0b74c4; }
+html[data-ui=light] .verse.live { background: #2f6fd0; color: #fff; }
+html[data-ui=light] .verse b { color: #1f5fbf; }
+html[data-ui=light] .verse.live b { color: #fff; }
+html[data-ui=light] .mtabs button.on { color: var(--txt); }
+html[data-ui=light] .checker { background: repeating-conic-gradient(#d9dce2 0% 25%, #f1f2f5 0% 50%) 50% / 24px 24px; }
+html[data-ui=light] .ts-x { color: #6b7280; }
+html[data-ui=light] .fit-modes button.on small { color: #e6efff; }
+html[data-ui=light] #ctxMenu button.danger { color: #c62828; }
+html[data-ui=light] .prefs aside { background: #f5f6f9; }
+html[data-ui=light] .pf-card, html[data-ui=light] .bd-item { background: #ffffff; }
+html[data-ui=light] .pf-row { border-top-color: rgba(0,0,0,.06); }
+html[data-ui=light] .switch i { background: #c5cad4; }
+html[data-ui=light] .lay-mini > div { background: #e3e6ec; }
+html[data-ui=light] .bd-p { background: #dfe2e8; }
+html[data-ui=light] .sw-out { background: #f7f8fa; color: var(--txt); }
+html[data-ui=light] #updBar { background: #dbe8fd; color: #10213f; }
+html[data-ui=light] .imp-warn { color: #7a5600; background: #fff4d6; border-color: #e8c66a; }
+html[data-ui=light] code { background: #eef0f4; color: #a3520b; }
+html[data-ui=light] .bar-top { color: #4b5363; border-bottom-color: var(--line); }
+html[data-ui=light] .brand img { filter: invert(1) brightness(.25); }
+html[data-ui=light] .grip { background: #ffffff; border-color: var(--line); color: #4b5363; }
