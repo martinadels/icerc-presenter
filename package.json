@@ -1,0 +1,110 @@
+{
+  "name": "icerc-presenter",
+  "productName": "ICERC Presenter",
+  "version": "1.5.1",
+  "description": "ICERC Presenter — proyección para la iglesia",
+  "main": "src/boot.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "pdfjs-dist": "^4.10.38",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "ar.icerc.presenter",
+    "productName": "ICERC Presenter",
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!node_modules/@napi-rs/**",
+      "!node_modules/resedit/**",
+      "!node_modules/pe-library/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "bin/win32-x64",
+          "to": "bin"
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ICERC Presenter",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "ICERC Presenter Setup ${version}.${ext}",
+      "language": "3082",
+      "runAfterFinish": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Para mostrar cámaras o pantallas",
+        "NSMicrophoneUsageDescription": "Para videos con audio"
+      },
+      "extraResources": [
+        {
+          "from": "bin/darwin-arm64",
+          "to": "bin"
+        }
+      ],
+      "icon": "build/icon.icns"
+    },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "fileAssociations": [
+      {
+        "ext": "icerc",
+        "name": "Paquete de ICERC Presenter",
+        "description": "Canciones, cultos, temas y escenas de ICERC Presenter",
+        "role": "Editor",
+        "icon": "build/icon"
+      }
+    ]
+  },
+  "icercUpdate": {
+    "repo": "martinadels/icerc-presenter",
+    "minShell": "1.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/martinadels/icerc-presenter.git"
+  }
+}

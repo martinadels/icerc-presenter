@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ICERC Presenter · Predicador</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, system-ui, sans-serif; background: #121418; color: #e8eaef; }
+  header { padding: 12px 14px; background: #0c0e11; border-bottom: 1px solid #30353f; display: flex; justify-content: space-between; align-items: center; }
+  header b { color: #2f8cff; }
+  #st { font-size: 12px; color: #8a91a0; }
+  .off { color: #e5484d !important; }
+  .tabs { display: flex; gap: 6px; padding: 12px 14px 0; }
+  .tabs button { flex: 1; }
+  .tabs button.sel { background: #2f8cff; border-color: #2f8cff; }
+  section { padding: 14px; display: none; }
+  section.on { display: block; }
+  button { background: #24282f; color: #e8eaef; border: 1px solid #30353f; border-radius: 10px; padding: 12px 8px; font-size: 15px; }
+  button.primary { background: #2f8cff; border-color: #2f8cff; color: #fff; font-weight: 700; }
+  button.danger { background: #3a1d20; border-color: #e5484d; }
+  button:active { transform: scale(.97); }
+  textarea { width: 100%; min-height: 32vh; background: #000; color: #fff; border: 2px solid #30353f; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 700; text-align: center; font-family: inherit; }
+  textarea:focus { border-color: #2f8cff; outline: none; }
+  .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  label.sw { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8a91a0; }
+  .muted { color: #8a91a0; font-size: 13px; line-height: 1.5; }
+  .drop { border: 2px dashed #3d6fb3; border-radius: 12px; padding: 26px 12px; text-align: center; color: #6ea8ff; font-size: 16px; margin: 10px 0; }
+  .bar { height: 8px; background: #24282f; border-radius: 4px; overflow: hidden; margin-top: 8px; display: none; }
+  .bar div { height: 100%; width: 0; background: #2f8cff; transition: width .2s; }
+  .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .nav button { font-size: 22px; padding: 22px 0; }
+  .now { background: #000; border: 2px solid #e5484d; border-radius: 10px; padding: 8px; text-align: center; min-height: 60px; margin-top: 12px; white-space: pre-line; font-weight: 700; }
+  .now img { max-width: 100%; max-height: 200px; border-radius: 6px; }
+  .pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .pages div { border: 2px solid transparent; border-radius: 6px; overflow: hidden; position: relative; }
+  .pages div.live { border-color: #9fb84a; }
+  .pages img { width: 100%; display: block; }
+  .pages span { position: absolute; left: 3px; top: 3px; background: rgba(0,0,0,.7); font-size: 11px; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header><span><b>ICERC</b> Presenter · Predicador</span><span id="st">Conectando…</span></header>
+<div class="tabs"><button id="tWrite" class="sel">✍️ Escribir</button><button id="tPres">📑 Presentación</button></div>
+
+<section id="sWrite" class="on">
+  <textarea id="txt" placeholder="Escribí acá lo que querés mostrar en la pantalla…"></textarea>
+  <div class="row"><label class="sw"><input type="checkbox" id="liveType"> Mostrar mientras escribo</label></div>
+  <div class="row"><button class="primary" id="show">Mostrar en pantalla</button><button class="danger" id="hideTxt">Quitar</button></div>
+  <p class="muted">Una línea en blanco no separa diapositivas acá: se muestra todo junto. Usalo para versículos, puntos del sermón o preguntas.</p>
+</section>
+
+<section id="sPres">
+  <p class="muted">Mandá fotos o una presentación en <b>PDF</b> (desde PowerPoint, Keynote o Google Slides: Archivo → Exportar / Descargar como PDF). Se muestra en el proyector y la pasás desde acá.</p>
+  <label class="drop" id="drop">📤 Tocá para elegir PDF o fotos<input type="file" id="file" accept="application/pdf,image/*,video/*" multiple hidden></label>
+  <div class="bar" id="bar"><div></div></div>
+  <div class="now" id="now">—</div>
+  <div class="nav"><button id="prev">◀</button><button id="next">▶</button></div>
+  <div class="row"><button id="black">Negro</button><button id="clear">Quitar</button></div>
+  <div class="pages" id="pages"></div>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let ws, state = {};
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = () => { $('st').textContent = '● Conectado'; $('st').className = ''; };
+    ws.onclose = () => { $('st').textContent = '● Sin conexión'; $('st').className = 'off'; setTimeout(connect, 1500); };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'state') { state = m; draw(); } };
+  }
+  const send = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+  function draw() {
+    const meta = state.meta || {}, c = state.out?.main?.content || {};
+    const cur = (meta.slides || [])[meta.index];
+    $('now').innerHTML = state.out?.main?.black ? '— NEGRO —' : cur?.img ? `<img src="${cur.img}">` : c.kind === 'text' ? esc(c.text) : '—';
+    const pages = $('pages'); pages.innerHTML = '';
+    if (meta.liveType === 'pres' || meta.liveType === 'media') (meta.slides || []).forEach((s, i) => {
+      const d = document.createElement('div'); d.className = i === meta.index ? 'live' : '';
+      d.innerHTML = `<img src="${s.img}"><span>${i + 1}</span>`; d.onclick = () => send({ cmd: 'goto', index: i }); pages.appendChild(d);
+    });
+  }
+  const tab = t => { $('tWrite').classList.toggle('sel', t === 'w'); $('tPres').classList.toggle('sel', t === 'p'); $('sWrite').classList.toggle('on', t === 'w'); $('sPres').classList.toggle('on', t === 'p'); };
+  $('tWrite').onclick = () => tab('w'); $('tPres').onclick = () => tab('p');
+  $('show').onclick = () => send({ cmd: 'text', text: $('txt').value });
+  $('hideTxt').onclick = () => send({ cmd: 'clear' });
+  let t; $('txt').oninput = () => { if (!$('liveType').checked) return; clearTimeout(t); t = setTimeout(() => send({ cmd: 'text', text: $('txt').value }), 350); };
+  $('prev').onclick = () => send({ cmd: 'prev' }); $('next').onclick = () => send({ cmd: 'next' });
+  $('black').onclick = () => send({ cmd: 'black' }); $('clear').onclick = () => send({ cmd: 'clear' });
+  $('file').onchange = async e => {
+    const files = [...e.target.files];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      await new Promise((res, rej) => {
+        const x = new XMLHttpRequest();
+        x.open('POST', '/upload?from=predicador&show=' + (i === files.length - 1 ? 1 : 0) + '&name=' + encodeURIComponent(f.name));
+        x.upload.onprogress = ev => { $('bar').style.display = 'block'; $('bar').firstChild.style.width = (ev.loaded / ev.total * 100) + '%'; };
+        x.onload = res; x.onerror = rej; x.send(f);
+      }).catch(() => alert('No se pudo subir ' + f.name));
+    }
+    $('bar').style.display = 'none'; e.target.value = '';
+  };
+  connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# ICERC Presenter — notas para trabajar en el proyecto
+
+App de escritorio Electron 33 para la iglesia ICERC de Martín (Buenos Aires). Hablarle en español rioplatense (voseo).
+Windows (compu de la iglesia) y Mac (MacBook Air, Apple Silicon, macOS Tahoe).
+
+## Estructura
+- `src/boot.js` — entrada (package.json "main"). Si hay una actualización descargada en `userData/update/current.json`, carga el código desde ahí; si no, el instalado. Si una actualización no llega a abrir la ventana, vuelve a la anterior (`previous.json`) o a la instalada, y la marca en `failed.json`.
+- `src/updater.js` — busca `releases/latest` del repo (`package.json → icercUpdate.repo`), descarga `icerc-update.json` + `icerc-update.zip`, verifica sha256 y lo deja listo para el próximo inicio.
+- `src/main.js` (proceso principal, IPC, servidor http/ws :8090 para celular/OBS, ffmpeg), `src/preload.js`, `src/control.*` (pantalla de control), `src/render.js` (dibujo de proyector/retorno, global `CP`), `src/studio.*` (estudio de transmisión), `src/layout.js` (secciones movibles), `src/remote.html` (control celular), `src/share.js` (exportar/importar .icerc y respaldos).
+- `demo/` — demo online (artifact claude.ai slug `2c414963-7932-40c8-895e-4cde919faedd`). Usa `demo-api.js` (window.api simulado); `control.js` igual al de la app pero con pdf.js por CDN.
+
+## Publicar un arreglo (llega a todas las compus sin reinstalar)
+1. Cambiar el código en `src/` y probar.
+2. Subir `version` en `package.json` (ej. 1.5.2).
+3. `build/publish-update.sh "Qué cambió"` → crea el release `vX.Y.Z` con `icerc-update.zip` y `icerc-update.json`.
+4. Commit + push de los cambios.
+`minShell` (en icercUpdate) solo se sube si el cambio necesita un instalador nuevo (otra versión de Electron, ffmpeg, dependencias nativas o cambios en boot.js/updater.js que la versión vieja no pueda cargar). En ese caso la app avisa y lleva al release para descargar el instalador.
+Ojo: las dependencias de node (ws, qrcode, adm-zip, pdfjs-dist) se toman de la instalación; una actualización de código no puede agregar dependencias nuevas sin subir minShell.
+
+## Instaladores
+- `npm install`, `build/get-ffmpeg.sh`.
+- Windows: `npx electron-builder --win dir --x64`, después `node build/win-icon.js "dist/win-unpacked/ICERC Presenter.exe" build/icon.ico <versión>` y `makensis -DVERSION=<versión> "-DOUTFILE=..." build/installer.nsi` (NSIS propio, sin wine).
+- Mac: `npx electron-builder --mac zip --arm64`; se reempaqueta en zip con `build/Instalar-en-Mac.command` y un LEEME (app sin firmar: el instalador quita la cuarentena y la firma ad-hoc).
+- Subir los instaladores al release correspondiente.
+
+## Pruebas
+Headless con `xvfb-run` + scripts de electron que hacen `require('src/main.js')` (o `src/boot.js` con un package.json de versión fija para probar actualizaciones).

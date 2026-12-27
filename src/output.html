@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ICERC Presenter — Salida</title>
+<link rel="stylesheet" href="output.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; }
+  body.out { cursor: none; }
+  .full { position: absolute; inset: 0; }
+  /* Monitor (vista previa en ventana) */
+  #monitor { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; background: #15171c; }
+  #monitor .pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  #monitor .pane h4 { margin: 0; font: 700 11px 'Segoe UI', sans-serif; letter-spacing: .1em; color: #8c93a3; }
+  #monitor .scr { position: relative; width: 100%; aspect-ratio: 16/9; border: 2px solid #333; border-radius: 4px; }
+  #monitor .scr.main { border-color: #e5484d; }
+  body.mono-1 #monitor { grid-template-columns: 1fr; }
+</style>
+</head>
+<body>
+<script src="render.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode') || 'main';
+  let last = {};
+  document.body.className = mode === 'monitor' ? '' : 'out';
+  if (mode === 'monitor') {
+    document.body.insertAdjacentHTML('beforeend', `<div id="monitor"><div class="pane"><h4>PROYECTOR</h4><div class="scr main" id="mMain"></div></div><div class="pane"><h4>RETORNO</h4><div class="scr" id="mStage"></div></div></div>`);
+  } else {
+    document.body.insertAdjacentHTML('beforeend', `<div class="full" id="root"></div>`);
+  }
+  function draw() {
+    CP.ensureFonts(last.fonts);
+    if (mode === 'main') CP.renderMain(document.getElementById('root'), last.main);
+    else if (mode === 'stage') CP.renderStage(document.getElementById('root'), last.stage, last.stageCfg);
+    else {
+      CP.renderMain(document.getElementById('mMain'), last.main, { muted: true });
+      CP.renderStage(document.getElementById('mStage'), last.stage, last.stageCfg);
+    }
+  }
+  window.api.onLive(s => { last = s || {}; draw(); });
+  window.addEventListener('resize', () => { document.querySelectorAll('.o-inner,.s-inner').forEach(e => e._sig = null); draw(); });
+  // Las teclas pulsadas en la salida también controlan la presentación
+  document.addEventListener('keydown', e => { e.preventDefault(); window.api.sendKey({ key: e.key, code: e.code }); });
+</script>
+</body>
+</html>

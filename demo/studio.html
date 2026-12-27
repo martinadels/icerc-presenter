@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ICERC Presenter — Estudio de transmisión</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<nav class="menubar" id="menubar">
+  <button data-menu="archivo">Archivo</button>
+  <button data-menu="editar">Editar</button>
+  <button data-menu="ver">Ver</button>
+  <button data-menu="docks">Docks</button>
+  <button data-menu="herr">Herramientas</button>
+  <button data-menu="ayuda">Ayuda</button>
+  <span class="mbspace"></span>
+  <span class="badges"><span class="badge live" id="bLive" hidden>● EN VIVO</span><span class="badge rec" id="bRec" hidden>⏺ REC</span></span>
+</nav>
+
+<div class="top" id="top">
+  <div class="screens" id="screens">
+    <div class="scr" id="pvBox"><div class="cap">Vista previa: <span id="pvName"></span></div><div class="cvwrap"><canvas id="pv" width="1920" height="1080"></canvas></div></div>
+    <div class="mid" id="midBox">
+      <div class="trrow"><button class="tbig" id="tBtn" title="Pasar la vista previa al programa">Transición</button><button class="tdots" id="tMenu" title="Tipo y duración de la transición">⋮</button></div>
+      <div class="trrow qhead"><span>Transiciones rápidas</span><button class="tdots" id="qAdd" title="Agregar transición rápida">＋</button></div>
+      <div class="quick" id="quick"></div>
+      <input type="range" id="tbar" min="0" max="1000" value="0" title="Barra T: deslizá para pasar a mano (al soltar al final queda al aire)">
+    </div>
+    <div class="scr" id="pgBox"><div class="cap red"><span class="pglabel">Programa:</span> <span id="pgName"></span></div><div class="cvwrap"><canvas id="cv" width="1920" height="1080"></canvas></div></div>
+  </div>
+  <button id="showDocks" class="float" hidden>☰ Mostrar docks</button>
+</div>
+
+<div class="ctxbar" id="ctxbar">
+  <span id="ctxName" class="ctxname">Ninguna fuente seleccionada</span>
+  <button id="ctxProps">⚙ Propiedades</button>
+  <button id="ctxFilt">✨ Filtros</button>
+  <span class="grow"></span>
+  <button id="ctxMv" title="Multiview: vista previa, programa y todas las escenas">▦ Multiview</button>
+</div>
+
+<div class="hsplit" id="hsplit" title="Arrastrá para cambiar la altura de los docks"></div>
+
+<div class="docks" id="docks">
+  <section class="dock" data-dock="scenes"><h4><span class="dt">🎬 Escenas</span></h4>
+    <div class="list" id="scenes"></div>
+    <div class="dbar"><button id="scAdd" title="Agregar escena">＋</button><button id="scDel" title="Quitar escena">🗑</button><button id="scRen" title="Renombrar">✎</button><button id="scDup" title="Duplicar">⧉</button><button id="scProps" title="Opciones de la escena (letra automática)">⚙</button><button id="scUp" title="Subir">▲</button><button id="scDown" title="Bajar">▼</button></div>
+  </section>
+  <section class="dock" data-dock="sources"><h4><span class="dt">🧩 Fuentes <span id="srcScene" class="muted"></span></span></h4>
+    <div class="list" id="sources"></div>
+    <div class="dbar"><button id="srcAdd" title="Agregar fuente">＋</button><button id="srcDel" title="Quitar fuente">🗑</button><button id="srcProps" title="Propiedades">⚙</button><button id="srcFilt" title="Filtros">✨</button><button id="srcUp" title="Subir">▲</button><button id="srcDown" title="Bajar">▼</button></div>
+  </section>
+  <section class="dock" data-dock="mixer"><h4><span class="dt">🔊 Mezclador de audio</span></h4><div class="mixer" id="mixer"></div></section>
+  <section class="dock" data-dock="trans"><h4><span class="dt">✨ Transiciones de escena</span></h4>
+    <div class="col">
+      <select id="trType"><option value="cut">Corte</option><option value="fade">Fundido</option><option value="slide">Deslizar</option><option value="swipe">Barrido</option><option value="black">Fundido a negro</option></select>
+      <label class="muted lbl">Duración <input type="number" id="trDur" min="0" max="5000" step="50"> ms</label>
+      <label class="chk"><input type="checkbox" id="autoOn"> Escena automática según lo que se pasa</label>
+      <button id="autoCfg">Configurar escenas automáticas…</button>
+    </div>
+  </section>
+  <section class="dock" data-dock="lyrics"><h4><span class="dt">✝ Letra y lower thirds</span></h4>
+    <div class="autolyr">
+      <label class="chk"><input type="checkbox" id="lySong"> Letra de canciones automática</label>
+      <label class="chk"><input type="checkbox" id="lyBible"> Versículos / predicador automáticos</label>
+      <button id="lyStyle">🎨 Estilo y medidas de la letra…</button>
+      <div class="anrow"><span>📢 Anuncios:</span><select id="anMode"><option value="lt">Lower third</option><option value="pip">Imagen en esquina</option><option value="full">Pantalla completa</option><option value="off">No mostrar</option></select><button id="anStyle" title="Estilo de los anuncios en la transmisión">🎨</button></div>
+    </div>
+    <div class="list" id="lts"></div>
+    <div class="dbar"><button id="ltNew" title="Nuevo lower third de nombre">＋</button><button id="ltHide">Ocultar</button><button id="ltStyle" title="Estilo de los lower thirds">🎨</button></div>
+  </section>
+  <section class="dock" data-dock="controls"><h4><span class="dt">🎛 Controles</span></h4>
+    <div class="col">
+      <button class="go" id="goLive">Iniciar transmisión</button>
+      <button id="goRec">Iniciar grabación</button>
+      <div class="vrow"><button id="vcam">Iniciar cámara virtual / Zoom</button></div>
+      <button id="studioMode">Modo estudio</button>
+      <button id="progWin">Ventana de programa</button>
+      <button id="settings">Configuración</button>
+      <button id="hideDocks">Ocultar docks</button>
+      <div id="err"></div>
+    </div>
+  </section>
+</div>
+
+<footer class="statusbar">
+  <span id="status" class="grow"></span>
+  <span id="sbLive">🔴 00:00:00</span>
+  <span id="sbRec">⏺ 00:00:00</span>
+  <span id="sbFps">30.00 / 30.00 FPS</span>
+</footer>
+
+<div id="mv" hidden>
+  <div class="mvbar"><b>Multiview</b><span class="muted">Clic en una escena: vista previa · Doble clic: al aire</span><span class="grow"></span><button id="mvWin">Abrir en ventana aparte</button><button id="mvFull">Pantalla completa</button><button id="mvClose">✕ Cerrar</button></div>
+  <div class="mvwrap" id="mvWrap"><canvas id="mvc" width="1280" height="720"></canvas></div>
+</div>
+
+<div id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div id="menu" hidden></div>
+<script src="render.js"></script>
+<script src="demo-studio.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
