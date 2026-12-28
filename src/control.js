@@ -968,8 +968,8 @@ async function pickCapture() {
 // Un anuncio puede ser solo una imagen (flyer), texto, o texto sobre una imagen de fondo
 function annInfo(it) { const a = findAnn(it?.id); return a ? { title: a.title, text: a.body || '', image: a.image?.url || '', imageKind: a.image?.kind || '' } : null; }
 function tabAnn(body) {
-  body.innerHTML = `<div class="toolbar"><button id="aImg" class="primary" title="Elegí una o varias imágenes: cada una queda como un anuncio">🖼 Imagen como anuncio</button><button id="aNew">＋ Anuncio con texto</button></div>
-    <div class="muted">Clic: ver · Doble clic: al aire · Clic derecho: más opciones.</div><div class="ann-list" id="aList"></div>`;
+  body.innerHTML = `<div class="toolbar"><button id="aImg" class="primary" title="Elegí una o varias imágenes: cada una queda como un anuncio">🖼 Imagen como anuncio</button><button id="aNew">＋ Anuncio con texto</button><button id="aDelMany" title="Elegir varios anuncios para borrarlos de una vez">🗑 Borrar varios…</button></div>
+    <div class="muted">Clic: ver · Doble clic: al aire · <b>Supr</b>: borrar el seleccionado · Clic derecho: más opciones.</div><div class="ann-list" id="aList"></div>`;
   const box = $('#aList');
   if (!db.announcements.length) box.innerHTML = '<div class="muted">Sin anuncios. Agregá una imagen (flyer) o un anuncio con texto.</div>';
   for (const a of db.announcements) {
@@ -978,11 +978,14 @@ function tabAnn(body) {
     d.className = 'ann' + (selected?.type === 'announcement' && selected.id === a.id ? ' sel' : '');
     const pic = a.image ? (a.image.kind === 'video' ? `<video src="${a.image.url}#t=1" muted preload="metadata"></video>` : `<img src="${a.image.url}" loading="lazy">`) : `<div class="ann-txt">${esc((a.body || a.title).slice(0, 80))}</div>`;
     d.innerHTML = `<div class="ann-pv">${pic}</div><div class="ann-info"><span class="t">${esc(a.title)}</span><span class="s">${a.image ? (a.imgMode === 'bg' ? 'Texto sobre imagen' : 'Imagen') : 'Texto'}</span></div><span class="acts"></span>`;
-    d.querySelector('.acts').append(btn('＋', () => addToSet(it)), btn('✎', () => editAnn(a)), btn('🗑', () => delAnn(a)));
+    const [b1, b2, b3] = [btn('＋', () => addToSet(it)), btn('✎', () => editAnn(a)), btn('🗑', () => delAnn(a), 'del')];
+    b1.title = 'Agregar al culto'; b2.title = 'Editar'; b3.title = 'Borrar este anuncio';
+    d.querySelector('.acts').append(b1, b2, b3);
     d.onclick = () => selectItem(it); d.ondblclick = () => goLive(it, 0); draggable(d, it);
     box.appendChild(d);
   }
   $('#aNew').onclick = () => editAnn(null);
+  $('#aDelMany').onclick = delManyAnn; $('#aDelMany').disabled = !db.announcements.length;
   $('#aImg').onclick = async () => {
     const files = (await window.api.importMedia('visual')).filter(f => !f.error && f.kind !== 'pdf');
     for (const f of files) db.announcements.push({ id: uid(), title: f.name.replace(/\.[^.]+$/, ''), body: '', image: { kind: f.kind, url: f.url, name: f.name }, imgMode: 'image', fit: 'contain' });
@@ -1003,7 +1006,36 @@ function editAnnFit(a) {
     if (liveItem?.type === 'announcement' && liveItem.id === a.id) goLive(liveItem, liveIdx, liveFromSet);
   });
 }
-function delAnn(a) { if (confirm('¿Borrar el anuncio “' + a.title + '”?')) { db.announcements = db.announcements.filter(x => x !== a); save('announcements'); renderTab(); renderSetlist(); } }
+// Borra anuncios por id: también los saca de todos los cultos y del proyector si estaban al aire
+function removeAnns(ids) {
+  const set = new Set(ids);
+  db.announcements = db.announcements.filter(x => !set.has(x.id));
+  let touched = false;
+  for (const sl of db.setlists || []) { const n = sl.items.length; sl.items = sl.items.filter(i => !(i.type === 'announcement' && set.has(i.id))); if (sl.items.length !== n) touched = true; }
+  if (selected?.type === 'announcement' && set.has(selected.id)) { selected = null; renderCenter(); }
+  if (liveItem?.type === 'announcement' && set.has(liveItem.id)) { live.content = { kind: 'none' }; liveItem = null; liveIdx = -1; liveSlides = []; push(); highlight(); renderBar(); }
+  save('announcements'); if (touched) save('setlists');
+  renderTab(); renderSetlist();
+}
+function delAnn(a) {
+  if (!a) return;
+  if (S().general.confirmDelete !== false && !confirm('¿Borrar el anuncio “' + a.title + '”?\n\nTambién se saca de los cultos donde esté.')) return;
+  removeAnns([a.id]); toast('Anuncio borrado');
+}
+function delManyAnn() {
+  if (!db.announcements.length) return;
+  openModal(`<h3>🗑 Borrar anuncios</h3><div class="muted">Marcá los que querés borrar. También se sacan de los cultos donde estén.</div>
+    <div class="toolbar" style="margin:8px 0"><button id="dmAll">Marcar todos</button><button id="dmNone">Ninguno</button></div>
+    <div class="dm-list">${db.announcements.map(a => `<label class="dm-it"><input type="checkbox" value="${a.id}"><span class="dm-pv">${a.image ? (a.image.kind === 'video' ? `<video src="${a.image.url}#t=1" muted preload="metadata"></video>` : `<img src="${a.image.url}" loading="lazy">`) : `<span>${esc((a.body || a.title).slice(0, 40))}</span>`}</span><span class="dm-t">${esc(a.title)}</span></label>`).join('')}</div>
+    <div class="btns"><button id="dmNo">Cancelar</button><button class="danger" id="dmOk" disabled>Borrar</button></div>`);
+  const boxes = [...document.querySelectorAll('.dm-list input')];
+  const upd = () => { const n = boxes.filter(b => b.checked).length; $('#dmOk').disabled = !n; $('#dmOk').textContent = n ? `Borrar ${n} ${n === 1 ? 'anuncio' : 'anuncios'}` : 'Borrar'; };
+  boxes.forEach(b => b.onchange = upd);
+  $('#dmAll').onclick = () => { boxes.forEach(b => b.checked = true); upd(); };
+  $('#dmNone').onclick = () => { boxes.forEach(b => b.checked = false); upd(); };
+  $('#dmNo').onclick = closeModal;
+  $('#dmOk').onclick = () => { const ids = boxes.filter(b => b.checked).map(b => b.value); closeModal(); removeAnns(ids); toast(ids.length === 1 ? 'Anuncio borrado' : ids.length + ' anuncios borrados'); };
+}
 function editAnn(a) {
   const x = JSON.parse(JSON.stringify(a || { id: uid(), title: '', body: '', imgMode: 'image', fit: 'contain' }));
   openModal(`<h3>${a ? 'Editar anuncio' : 'Nuevo anuncio'}</h3>
@@ -1018,7 +1050,7 @@ function editAnn(a) {
       </div>
       <div><div class="ann-prev o-root" id="aPv"></div><div class="muted" style="margin-top:6px">Una línea en blanco separa el texto en varias diapositivas.</div></div>
     </div>
-    <div class="btns"><button id="aCancel">Cancelar</button><button class="primary" id="aSave">Guardar</button></div>`);
+    <div class="btns">${a ? '<button id="aDel" class="danger" title="Borrar este anuncio">🗑 Borrar</button><span class="grow"></span>' : ''}<button id="aCancel">Cancelar</button><button class="primary" id="aSave">Guardar</button></div>`);
   $('#aMode').value = x.imgMode || 'image'; $('#aFit').value = x.fit || 'contain';
   const pv = () => {
     x.title = $('#aTitle').value; x.body = $('#aBody').value; x.imgMode = $('#aMode').value; x.fit = $('#aFit').value; x.themeId = $('#aTheme').value;
@@ -1033,6 +1065,7 @@ function editAnn(a) {
   $('#aLib').onclick = () => pickFromMedia(setImg);
   $('#aNoImg').onclick = () => { delete x.image; pv(); };
   $('#aCancel').onclick = closeModal;
+  if (a && $('#aDel')) $('#aDel').onclick = () => { const cur = findAnn(a.id); closeModal(); delAnn(cur); };
   $('#aSave').onclick = () => {
     pv(); x.title = x.title.trim() || x.image?.name?.replace(/\.[^.]+$/, '') || 'Anuncio';
     if (a) Object.keys(a).forEach(k => delete a[k]);
@@ -1850,6 +1883,7 @@ document.addEventListener('keydown', e => {
     else if (['F8', 'F9', 'F10'].includes(e.key)) { e.preventDefault(); handleKey(e); }
     return;
   }
+  if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && tab === 'ann' && selected?.type === 'announcement' && !modalOpen()) { e.preventDefault(); delAnn(findAnn(selected.id)); return; }
   if (ae && ae.tagName !== 'BODY' && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', ' ', 'PageDown', 'PageUp'].includes(e.key)) ae.blur();
   // En la Biblia, escribir letras abre el buscador rápido
   if (tab === 'bible' && /^[a-zA-Záéíóúñ]$/.test(e.key) && $('#bLocate')) { $('#bLocate').focus(); return; }

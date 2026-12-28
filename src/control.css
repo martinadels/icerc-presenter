@@ -557,3 +557,20 @@ html[data-ui=light] .pclose { background: #fff; color: #4b5363; }
 .bv-vers2 .vrow.on .vlab { color: var(--txt); font-weight: 700; }
 #bTwo.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 html[data-ui=light] .switch input:checked + i { background: var(--acc); }
+
+/* Anuncios: acciones siempre visibles (más suaves hasta pasar el mouse) */
+.ann .acts { display: flex !important; gap: 3px; flex: 0 0 auto; opacity: .55; transition: opacity .15s; }
+.ann:hover .acts, .ann.sel .acts { opacity: 1; }
+.ann .acts button { padding: 3px 7px; font-size: 12px; }
+.ann .acts button.del:hover { background: var(--live); border-color: var(--live); color: #fff; }
+.ann-info { min-width: 0; }
+.dm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; max-height: 55vh; overflow: auto; }
+.dm-it { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.dm-it:has(input:checked) { border-color: var(--live); background: rgba(217,58,64,.12); }
+.dm-pv { flex: 0 0 72px; aspect-ratio: 16/9; background: #000; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; text-align: center; }
+.dm-pv img, .dm-pv video { width: 100%; height: 100%; object-fit: contain; }
+.dm-t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#modal .btns button.danger:not(:disabled), #modal2 .btns button.danger:not(:disabled) { background: var(--live); border-color: var(--live); color: #fff; }
+.ann .ann-pv { flex-basis: 76px; }
+.ann .acts { gap: 2px; }
+.ann .acts button { padding: 2px 5px; font-size: 11px; min-width: 0; }
