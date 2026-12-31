@@ -420,7 +420,7 @@ function pickThemeModal() {
     const d = document.createElement('div'); d.className = 'tp-it' + (t.id === cur ? ' sel' : ''); d.title = t.name;
     d.innerHTML = `<div class="pv"></div><div class="nm"><span>${esc(t.name.replace(/^Tema \d+ · /, ''))}</span>${t.id === cur ? '<em>En uso</em>' : ''}</div>`;
     d.onclick = () => { setGlobalTheme(t.id); closeModal2(); };
-    d.oncontextmenu = e => { closeModal2(); themeMenu(e, t); };
+    d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); themeMenu(e, t, true); };
     $('#ptGrid').appendChild(d);
     requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: sample } }, { thumb: true }));
   }
@@ -1177,11 +1177,14 @@ function editItemFor(it, setIdx = -1) {
   if (it.type === 'bible') return ['📖 Abrir en la Biblia', async () => { const b = await primaryBible(); if (!b) return; const bi = b.books.findIndex(k => k.num === it.bookNum); if (bi >= 0) { bnav.book = bi; bnav.chapter = it.chapter; bnav.verse = it.from ?? 0; } tab = 'bible'; document.querySelector('[data-tab=bible]')?.click(); }];
   return null;
 }
-function themeMenu(e, t) {
-  ctxMenu(e, [['✔ Usar para todo', () => setGlobalTheme(t.id)], ['✎ Editar tema', () => editTheme(t)],
-    ['⧉ Duplicar', () => { const c = { ...JSON.parse(JSON.stringify(t)), id: uid(), name: t.name + ' (copia)' }; db.themes.push(c); save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); }],
-    ['✎ Renombrar', async () => { const n = await askText('Renombrar tema', 'Nombre', t.name); if (n) { t.name = n; save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); } }], '-',
-    ['🗑 Borrar tema', () => { if (db.themes.length > 1 && confirm('¿Borrar el tema “' + t.name + '”?')) { db.themes = db.themes.filter(x => x !== t); save('themes'); renderThemeStrip(); if (tab === 'themes') renderTab(); } }, 1]]);
+// inPicker: el menú se abrió desde la ventana “Elegir tema” → la ventana queda abierta y se actualiza
+function themeMenu(e, t, inPicker = false) {
+  const refresh = () => { renderThemeStrip(); if (tab === 'themes') renderTab(); if (inPicker) pickThemeModal(); };
+  ctxMenu(e, [['✔ Usar para todo', () => { setGlobalTheme(t.id); if (inPicker) closeModal2(); }],
+    ['✎ Editar tema', () => { if (inPicker) closeModal2(); editTheme(t); }],
+    ['⧉ Duplicar', () => { const c = { ...JSON.parse(JSON.stringify(t)), id: uid(), name: t.name + ' (copia)' }; db.themes.push(c); save('themes'); refresh(); }],
+    ['✎ Renombrar', async () => { const n = await askText('Renombrar tema', 'Nombre', t.name); if (n) { t.name = n; save('themes'); } if (inPicker) pickThemeModal(); else refresh(); }], '-',
+    ['🗑 Borrar tema', () => { if (db.themes.length > 1 && confirm('¿Borrar el tema “' + t.name + '”?')) { db.themes = db.themes.filter(x => x !== t); save('themes'); refresh(); } }, 1]]);
 }
 function itemMenu(e, it) {
   const L = [['▶ Al aire', () => goLive(it, 0)], ['👁 Ver diapositivas', () => selectItem(it)], ['＋ Agregar al culto', () => addToSet(it)]];
@@ -1226,12 +1229,13 @@ function tabThemes(body) {
   const g = $('#thGrid');
   for (const t of db.themes) {
     const d = document.createElement('div'); d.className = 'thumb';
-    d.innerHTML = `<div class="pv"></div><div class="nm">${S().main.defaultTheme === t.id ? '⭐ ' : ''}${esc(t.name)}</div><div class="acts"></div>`;
+    d.title = t.name + ' · clic para editar, clic derecho para más opciones';
+    d.innerHTML = `<div class="pv"></div><div class="nm">${S().main.defaultTheme === t.id ? '⭐ ' : ''}${esc(t.name.replace(/^Tema \d+ · /, ''))}</div><div class="acts"></div>`;
     d.querySelector('.acts').append(btn('⭐', () => { S().main.defaultTheme = t.id; save('settings'); renderTab(); push(); }), btn('⧉', () => { const c = { ...JSON.parse(JSON.stringify(t)), id: uid(), name: t.name + ' (copia)' }; db.themes.push(c); save('themes'); renderTab(); }), btn('🗑', () => { if (db.themes.length > 1 && confirm('¿Borrar tema?')) { db.themes = db.themes.filter(x => x !== t); save('themes'); renderTab(); } }));
     d.onclick = () => editTheme(t);
     d.oncontextmenu = e => themeMenu(e, t);
     g.appendChild(d);
-    requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: 'Cuan grande es Él\nCuan grande es Él' } }, { thumb: true }));
+    requestAnimationFrame(() => CP.renderMain(d.querySelector('.pv'), { theme: t, content: { kind: 'text', text: 'Cuán grande es Él' } }, { thumb: true }));
   }
   $('#thNew').onclick = () => { const t = { ...JSON.parse(JSON.stringify(CP.DEFAULT_THEME)), id: uid(), name: 'Tema ' + (db.themes.length + 1) }; db.themes.push(t); save('themes'); editTheme(t); };
 }

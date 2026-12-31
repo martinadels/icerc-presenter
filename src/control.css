@@ -574,3 +574,15 @@ html[data-ui=light] .switch input:checked + i { background: var(--acc); }
 .ann .ann-pv { flex-basis: 76px; }
 .ann .acts { gap: 2px; }
 .ann .acts button { padding: 2px 5px; font-size: 11px; min-width: 0; }
+
+/* Temas más compactos: miniaturas chicas, entran más por fila */
+#thGrid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)) !important; gap: 6px !important; }
+#thGrid .thumb .nm { font-size: 11px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#thGrid .thumb .acts button { padding: 1px 5px; font-size: 11px; }
+.tp-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.tp-it .nm { padding: 5px 8px; font-size: 12px; }
+#thGrid .thumb { display: flex; flex-direction: column; aspect-ratio: auto; background: var(--panel2); }
+#thGrid .thumb .pv { aspect-ratio: 16/9; }
+#thGrid .thumb .nm { position: static; background: var(--panel2); color: var(--txt); }
+#thGrid .thumb .pv { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 16/9; flex: 0 0 auto; }
+#thGrid .thumb .nm { display: block; flex: 0 0 auto; }

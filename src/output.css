@@ -90,3 +90,6 @@
 .o-ver + .o-ver { margin-top: .55em; padding-top: .5em; border-top: max(1px, .06em) solid currentColor; border-top-color: color-mix(in srgb, currentColor 35%, transparent); }
 .o-vtag { font-size: .42em; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .75; margin-bottom: .25em; }
 .o-vtx { display: block; }
+/* las palabras muy largas se parten en vez de salirse de la pantalla */
+.fl-line, .o-inner { overflow-wrap: anywhere; }
+.fl-track { box-sizing: border-box; }

@@ -359,11 +359,15 @@
     const sig = flow.items.join('\u0001') + '|' + style + '|' + fs + '|' + th.font + '|' + th.upper + '|' + F.unit;
     el.className = 'o-flow fl-' + style;
     Object.assign(el.style, {
-      left: th.margin.l + '%', right: th.margin.r + '%', top: th.margin.t + '%', bottom: th.margin.b + '%',
+      // la caja va de borde a borde; los márgenes del tema son el espacio del texto al borde.
+      // Siempre queda lugar para que la línea actual (que se agranda) y el brillo no se corten.
+      left: '0', right: '0', top: th.margin.t + '%', bottom: th.margin.b + '%',
       fontFamily: th.font, fontWeight: style === 'cine' ? '600' : th.bold ? '800' : '500', fontStyle: th.italic ? 'italic' : 'normal',
       textAlign: style === 'spotify' ? 'left' : th.align === 'justify' ? 'center' : th.align,
       opacity: shown ? 1 : 0, transition: `opacity ${Math.max(fade, 250)}ms ease`
     });
+    const room = style === 'spotify' ? 2.5 : 4.5;
+    track.style.paddingLeft = Math.max(th.margin.l, room) + '%'; track.style.paddingRight = Math.max(th.margin.r, room) + '%';
     el.style.setProperty('--fl-c', th.color); el.style.setProperty('--fl-a', F.accent || th.color);
     el.style.setProperty('--fl-dim', Math.max(0.05, (F.dim ?? 30) / 100));
     el.style.setProperty('--fl-sh', th.shadow.on ? `${th.shadow.x}px ${th.shadow.y}px ${th.shadow.blur}px ${th.shadow.color}` : 'none');
