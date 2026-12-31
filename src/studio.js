@@ -195,8 +195,13 @@ const pm = { bg: null, bgKey: '', prog: null, progKey: '' };
 function pmEl(kind, url) { if (kind === 'video') { const v = document.createElement('video'); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.play().catch(() => {}); return v; } const i = new Image(); i.src = url; return i; }
 function syncPM() {
   const m = out.main || {}, th = CP.fullTheme(m.theme), bg = m.bgOverride || th.bg, c = m.content || {};
-  const bk = bg && (bg.kind === 'image' || bg.kind === 'video') ? bg.kind + bg.url : '';
-  if (bk !== pm.bgKey) { pm.bgKey = bk; pm.bg = bk ? pmEl(bg.kind, bg.url) : null; }
+  const bk = bg && bg.kind === 'gen' && bg.spec ? 'gen' + CP.BD.hash(bg.spec) : bg && (bg.kind === 'image' || bg.kind === 'video') ? bg.kind + bg.url : '';
+  if (bk !== pm.bgKey) {
+    pm.bgKey = bk; pm.bg?._player?.stop?.();
+    // fondo creado: se dibuja en un lienzo propio y el estudio lo copia en cada cuadro
+    if (bk && bg.kind === 'gen') { const cv = document.createElement('canvas'); cv._player = CP.BD.play(cv, bg.spec, { w: 1280 }); pm.bg = cv; }
+    else pm.bg = bk ? pmEl(bg.kind, bg.url) : null;
+  }
   const pk = c.kind === 'media' ? c.mediaKind + c.url : '';
   if (pk !== pm.progKey) { pm.progKey = pk; pm.prog = pk ? pmEl(c.mediaKind, c.url) : null; }
   const A = m.itemType === 'announcement' ? m.ann : null, ak = A?.image ? A.imageKind + A.image : '';

@@ -3,6 +3,7 @@ const inv = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 
 contextBridge.exposeInMainWorld('api', {
   setUiTheme: v => ipcRenderer.send('ui:theme', v),
+  mediaFromBuffer: o => ipcRenderer.invoke('media:fromBuffer', o),
   dbGet: (n, d) => inv('db:get', n, d),
   dbSet: (n, o) => inv('db:set', n, o),
   displays: () => inv('displays'),

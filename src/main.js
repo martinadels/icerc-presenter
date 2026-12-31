@@ -268,6 +268,21 @@ ipcMain.handle('fonts:import', async () => {
     return { family: path.basename(f, path.extname(f)).replace(/[-_](Regular|Bold|Medium|Black|Light|SemiBold|ExtraBold)$/i, ''), url: pathToFileURL(dest).href };
   });
 });
+// video exportado desde “Crear fondo”: llega como datos y se guarda (y convierte) como cualquier medio
+ipcMain.handle('media:fromBuffer', async (e, { name, data, secs }) => {
+  const tmp = path.join(require('os').tmpdir(), 'icerc-fondo-' + Date.now() + '.webm');
+  try {
+    fs.writeFileSync(tmp, Buffer.from(data));
+    // MP4 a 30 cuadros fijos (se abre en cualquier programa) y con el final empalmado con el principio,
+    // para que al repetirse en loop no se note el corte
+    const L = Math.max(4, +secs || 20), dest = newMediaPath('.mp4');
+    const loop = `[0:v]fps=30,split[a][b];[a]trim=start=1:end=${L},setpts=PTS-STARTPTS[A];[b]trim=start=0:end=1,setpts=PTS-STARTPTS[B];[A][B]xfade=transition=fade:duration=1:offset=${L - 2},format=yuv420p[v]`;
+    try { await runFF(['-y', '-i', tmp, '-filter_complex', loop, '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-r', '30', '-movflags', '+faststart', dest]); }
+    catch { await runFF(['-y', '-i', tmp, '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-movflags', '+faststart', dest]); }
+    return { name: (name || 'Fondo').replace(/\.webm$/i, '') + '.mp4', kind: 'video', url: pathToFileURL(dest).href, path: dest };
+  } catch (err) { return { error: err.message || String(err) }; }
+  finally { try { fs.unlinkSync(tmp); } catch { } }
+});
 ipcMain.on('ui:theme', (e, v) => { try { require('electron').nativeTheme.themeSource = ['light', 'dark', 'system'].includes(v) ? v : 'system'; } catch { } });
 ipcMain.handle('songs:importFiles', async () => {
   const r = await dialog.showOpenDialog(control, { properties: ['openFile', 'multiSelections'], filters: [

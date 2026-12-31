@@ -180,12 +180,12 @@
   // Imágenes y videos. Con "fadeMs" el cambio es suave: el medio nuevo se carga por detrás y,
   // recién cuando ya se puede ver, aparece encima del anterior (sin cuadros negros en el medio).
   function setMedia(el, m, { muted = false, thumb = false, mapUrl = u => u, key = '_k', fadeMs = 0, blackBg = false } = {}) {
-    const k = m && (m.url || m.sourceId) ? m.kind + '|' + (m.url || m.sourceId) : '';
+    const k = m && m.kind === 'gen' && m.spec ? 'gen|' + BD.hash(m.spec) + (thumb ? '|t' : '') : m && (m.url || m.sourceId) ? m.kind + '|' + (m.url || m.sourceId) : '';
     if (el[key] === k) { if (m && el._node) { applyFit(el._node, m); if (!el._node._fading) el._node.style.opacity = (m.opacity ?? 100) / 100; } return; }
     el[key] = k;
     const old = [...el.children];
     const smooth = fadeMs > 0 && !thumb;
-    const dropOld = () => old.forEach(n => { if (n.tagName === 'VIDEO') { try { n.pause(); n.srcObject?.getTracks?.().forEach(t => t.stop()); } catch {} } n.remove(); });
+    const dropOld = () => old.forEach(n => { n._player?.stop?.(); if (n.tagName === 'VIDEO') { try { n.pause(); n.srcObject?.getTracks?.().forEach(t => t.stop()); } catch {} } n.remove(); });
     const fadeOutOld = () => {
       if (!smooth || !old.length) return dropOld();
       old.forEach(n => animOp(n, +n.style.opacity || 1, 0, fadeMs));
@@ -199,6 +199,9 @@
       node.src = mapUrl(m.url) + (thumb ? '#t=1' : ''); node.muted = muted || thumb; node.playsInline = true;
       node.loop = m.loop !== false; node.preload = thumb ? 'metadata' : 'auto';
       if (!thumb) { node.autoplay = true; node.play().catch(() => {}); }
+    } else if (m.kind === 'gen' && m.spec) {
+      // fondo creado: se dibuja en vivo
+      node = document.createElement('canvas'); node._player = BD.play(node, m.spec, { thumb, w: thumb ? 384 : 1280 });
     } else if (m.kind === 'image') {
       node = document.createElement('img'); node.decoding = 'async'; node.src = mapUrl(m.url);
     } else if (m.kind === 'capture' && !thumb && navigator.mediaDevices) {
@@ -224,7 +227,8 @@
       // el anterior se va recién cuando el nuevo ya tapó la pantalla
       setTimeout(dropOld, fadeMs + 40);
     };
-    if (node.tagName === 'IMG') { if (node.complete && node.naturalWidth) show(); else { node.onload = show; node.onerror = show; node.decode?.().then(show, () => {}); } }
+    if (node.tagName === 'CANVAS') show();
+    else if (node.tagName === 'IMG') { if (node.complete && node.naturalWidth) show(); else { node.onload = show; node.onerror = show; node.decode?.().then(show, () => {}); } }
     else { node.addEventListener('loadeddata', show, { once: true }); node.addEventListener('playing', show, { once: true }); node.addEventListener('error', show, { once: true }); }
     setTimeout(show, 1500); // por las dudas, que nunca quede trabado
   }
@@ -268,7 +272,7 @@
     const fade = opts.thumb ? 0 : Math.max(0, +(st.trans ?? 300) || 0);
     root.style.transition = fade ? `background-color ${fade}ms ease` : '';
     root.style.background = bg.kind === 'color' ? bg.color : bg.kind === 'transparent' ? 'transparent' : '#000';
-    setMedia(root.querySelector('.o-bg'), bg.kind === 'image' || bg.kind === 'video' ? bg : null, { muted: true, thumb: opts.thumb, mapUrl, key: '_bg', fadeMs: fade });
+    setMedia(root.querySelector('.o-bg'), bg.kind === 'image' || bg.kind === 'video' || bg.kind === 'gen' ? bg : null, { muted: true, thumb: opts.thumb, mapUrl, key: '_bg', fadeMs: fade });
     const mediaC = c.kind === 'media' ? { kind: c.mediaKind, url: c.url, loop: c.loop, fit: c.fit || 'contain', zoom: c.zoom, px: c.px, py: c.py } : c.kind === 'capture' ? { kind: 'capture', sourceId: c.sourceId, fit: 'contain' } : null;
     setMedia(root.querySelector('.o-media'), mediaC, { muted: opts.muted, thumb: opts.thumb, mapUrl, key: '_m', fadeMs: fade, blackBg: true });
     root.querySelector('.o-media').style.background = 'transparent';
@@ -479,7 +483,7 @@
     band.style.bottom = cfg.position === 'top' ? 'auto' : '5%';
     band.className = 'l-band ' + cfg.style + (show ? ' show' : '');
     const bg = st.bgOverride || th.bg;
-    setMedia(root.querySelector('.l-bg'), cfg.style === 'band-bg' && (bg.kind === 'image' || bg.kind === 'video') ? { ...bg, opacity: 100 } : null, { muted: true, mapUrl, key: '_lb' });
+    setMedia(root.querySelector('.l-bg'), cfg.style === 'band-bg' && (bg.kind === 'image' || bg.kind === 'video' || bg.kind === 'gen') ? { ...bg, opacity: 100 } : null, { muted: true, mapUrl, key: '_lb' });
     root.querySelector('.l-bg').style.background = cfg.style === 'band-bg' && bg.kind === 'color' ? bg.color : 'transparent';
     root.querySelector('.l-shade').style.background = cfg.style === 'transparent' ? 'transparent' : `rgba(0,0,0,${cfg.bandOpacity / 100})`;
     const inner = root.querySelector('.l-inner');
@@ -513,5 +517,195 @@
     });
   }, 250);
 
-  g.CP = { parseSong, rowsHTML, isChord, isChordLine, transposeText, esc, renderMain, renderStage, renderLower, fitText, fmtCountdown, fmtTime, fullTheme, DEFAULT_THEME, STAGE_DEFAULT, LOWER_DEFAULT, ensureFonts, hexA, setMedia, applyFit, chordName };
+  // =====================================================================
+  // Fondos creados (“Crear fondo”): animaciones hechas con capas, dibujadas en vivo.
+  // Un fondo es { v:1, bg:'#05060a', speed:1, bpm:72, layers:[{ type, on, opacity, blend, c1, c2, c3, scale, rotate, x, y, speed, seed, …}] }
+  // Se dibuja a una resolución liviana (los fondos son suaves) y el navegador lo escala a la pantalla.
+  // =====================================================================
+  const BD = (() => {
+    const TAU = Math.PI * 2;
+    const BLENDS = { normal: 'source-over', screen: 'screen', add: 'lighter', multiply: 'multiply', overlay: 'overlay', soft: 'soft-light', color: 'color-dodge' };
+    const BLEND_NAMES = [['normal', 'Normal'], ['screen', 'Aclarar'], ['add', 'Sumar luz'], ['overlay', 'Superponer'], ['soft', 'Luz suave'], ['multiply', 'Multiplicar'], ['color', 'Sobreexponer']];
+    const rnd = seed => { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+    const hex = (h, a = 1) => { h = String(h || '#ffffff').replace('#', ''); if (h.length === 3) h = h.split('').map(x => x + x).join(''); const n = parseInt(h, 16) || 0; return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a))})`; };
+    const mix = (a, b, k) => { const p = x => { x = String(x).replace('#', ''); const n = parseInt(x.length === 3 ? x.split('').map(c => c + c).join('') : x, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; }; const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+    const cols = L => [L.c1 || '#3b82f6', L.c2 || L.c1 || '#a855f7', L.c3 || L.c2 || L.c1 || '#ffffff'];
+    const pick = (L, i) => cols(L)[i % 3];
+    // pulso de “sonido” simulado con el pulso por minuto (golpe rápido y caída suave)
+    const beat = (t, bpm) => { const ph = (t * (bpm || 72) / 60) % 1; return Math.exp(-ph * 5.5); };
+
+    // --- tipos de capa: nombre, categoría, parámetros propios y función de dibujo ---
+    // p(key, nombre, min, max, valor, paso)
+    const P = (k, n, min, max, v, step = 1) => ({ k, n, min, max, v, step });
+    const TYPES = {
+      gradient: { n: 'Degradado', ic: '🌈', p: [P('angle', 'Ángulo', 0, 360, 135), P('drift', 'Movimiento', 0, 100, 40)],
+        draw(c, L, t, W, H) { const a = (L.angle + Math.sin(t * .25) * L.drift * .6) * Math.PI / 180, r = Math.hypot(W, H) / 2, cx = W / 2, cy = H / 2;
+          const g = c.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          const s = (Math.sin(t * .2) * .5 + .5) * L.drift / 250; const [a1, a2, a3] = cols(L);
+          g.addColorStop(0, a1); g.addColorStop(Math.min(.95, Math.max(.05, .5 + s - .1)), a2); g.addColorStop(1, a3); c.fillStyle = g; c.fillRect(0, 0, W, H); } },
+      blobs: { n: 'Fluido', ic: '🫧', p: [P('count', 'Cantidad', 2, 14, 6), P('size', 'Tamaño', 10, 100, 55), P('soft', 'Suavidad', 0, 100, 80)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed); const n = L.count | 0;
+          for (let i = 0; i < n; i++) { const sx = R(), sy = R(), ph = R() * TAU, sp = .15 + R() * .35, rr = (.25 + R() * .6) * L.size / 100 * Math.max(W, H) * .55;
+            const x = W * (.5 + Math.sin(t * sp + ph) * .42 * (sx + .4)), y = H * (.5 + Math.cos(t * sp * .8 + ph * 1.3) * .42 * (sy + .4));
+            const g = c.createRadialGradient(x, y, 0, x, y, rr); const col = pick(L, i);
+            g.addColorStop(0, hex(col, 1)); g.addColorStop(Math.max(.01, 1 - L.soft / 100) * .9, hex(col, .85)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill(); } } },
+      beams: { n: 'Haces de luz', ic: '🔦', p: [P('count', 'Cantidad', 1, 24, 8), P('width', 'Ancho', 1, 100, 30), P('soft', 'Suavidad', 0, 100, 85), P('angle', 'Ángulo', -80, 80, -25), P('sweep', 'Barrido', 0, 100, 35)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed), n = L.count | 0, D = Math.hypot(W, H);
+          c.save(); c.translate(W / 2, H / 2); c.rotate(L.angle * Math.PI / 180);
+          for (let i = 0; i < n; i++) { const base = (R() - .5) * D * 1.1, ph = R() * TAU, sp = .2 + R() * .5, w = (.3 + R()) * L.width / 100 * W * .12 + 2;
+            const x = base + Math.sin(t * sp + ph) * L.sweep / 100 * W * .25, a = (.35 + .65 * (Math.sin(t * sp * 1.7 + ph) * .5 + .5));
+            const g = c.createLinearGradient(x - w, 0, x + w, 0), col = pick(L, i), sf = Math.min(.49, (1 - L.soft / 100) * .5);
+            g.addColorStop(0, hex(col, 0)); g.addColorStop(.5 - sf, hex(col, a)); g.addColorStop(.5 + sf, hex(col, a)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.fillRect(x - w, -D, w * 2, D * 2); }
+          c.restore(); } },
+      rays: { n: 'Rayos', ic: '☀️', p: [P('count', 'Cantidad', 3, 60, 18), P('width', 'Ancho', 1, 100, 40), P('spin', 'Giro', -100, 100, 15), P('fade', 'Largo', 10, 100, 85)],
+        draw(c, L, t, W, H) { const n = L.count | 0, R0 = Math.hypot(W, H), cx = W * L.x / 100, cy = H * L.y / 100, rot = t * L.spin / 400;
+          const g = c.createRadialGradient(cx, cy, 0, cx, cy, R0 * L.fade / 100); g.addColorStop(0, hex(L.c1, 1)); g.addColorStop(.4, hex(L.c2, .6)); g.addColorStop(1, hex(L.c2, 0));
+          c.fillStyle = g; const hw = Math.PI / n * L.width / 100;
+          for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R0, a - hw, a + hw); c.closePath(); c.fill(); } }, place: true },
+      glow: { n: 'Brillo', ic: '✨', p: [P('size', 'Tamaño', 5, 120, 60), P('pulse', 'Pulso', 0, 100, 30)],
+        draw(c, L, t, W, H, ctx) { const k = 1 + (L.pulse / 100) * (.25 * Math.sin(t * 1.3) + .35 * (L.react ? beat(ctx.time, ctx.bpm) : 0));
+          const cx = W * L.x / 100, cy = H * L.y / 100, r = Math.max(W, H) * L.size / 100 * .6 * k;
+          const g = c.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, hex(L.c3 || '#ffffff', .95)); g.addColorStop(.25, hex(L.c1, .7)); g.addColorStop(.6, hex(L.c2, .25)); g.addColorStop(1, hex(L.c2, 0));
+          c.fillStyle = g; c.fillRect(0, 0, W, H); }, place: true, react: true },
+      haze: { n: 'Niebla', ic: '🌫️', p: [P('density', 'Densidad', 1, 12, 6), P('size', 'Tamaño', 20, 120, 70)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed + 7);
+          for (let i = 0; i < L.density; i++) { const y = H * (.2 + R() * .8), sp = .02 + R() * .05, rr = Math.max(W, H) * L.size / 100 * (.35 + R() * .4);
+            const x = ((R() + t * sp) % 1.6 - .3) * W; const g = c.createRadialGradient(x, y, 0, x, y, rr); const col = pick(L, i);
+            g.addColorStop(0, hex(col, .55)); g.addColorStop(1, hex(col, 0)); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); } } },
+      particles: { n: 'Partículas', ic: '🌟', p: [P('count', 'Cantidad', 5, 400, 90), P('size', 'Tamaño', 1, 100, 25), P('soft', 'Desenfoque', 0, 100, 60), P('dir', 'Dirección (0 sube · 1 cae · 2 flota · 3 titila)', 0, 3, 0)],
+        draw(c, L, t, W, H, ctx) { const R = rnd(L.seed + 3), n = L.count | 0, base = Math.max(W, H) / 1000;
+          for (let i = 0; i < n; i++) { const x0 = R(), y0 = R(), s = (.3 + R() * R() * 2.2) * L.size / 25 * base * 4 + .6, sp = (.02 + R() * .06), ph = R() * TAU, col = pick(L, i);
+            let x = x0 * W, y = y0 * H, a = .35 + R() * .65; const d = L.dir | 0;
+            if (d === 0) y = ((y0 - t * sp) % 1 + 1) % 1 * (H + 40) - 20, x += Math.sin(t * .6 + ph) * 14 * base;
+            else if (d === 1) y = ((y0 + t * sp) % 1) * (H + 40) - 20, x += Math.sin(t * .5 + ph) * 18 * base;
+            else if (d === 2) x = ((x0 + t * sp * .5) % 1) * (W + 40) - 20, y += Math.sin(t * .7 + ph) * 24 * base;
+            else a *= .5 + .5 * Math.sin(t * (1 + R() * 2) + ph);
+            const r = s * (1 + L.soft / 40);
+            const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hex(col, a)); g.addColorStop(Math.max(.05, 1 - L.soft / 100), hex(col, a * .9)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } } },
+      stars: { n: 'Estrellas', ic: '🌌', p: [P('count', 'Cantidad', 50, 900, 350), P('depth', 'Velocidad de viaje', 0, 100, 25), P('twinkle', 'Titileo', 0, 100, 50)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed + 11), n = L.count | 0, cx = W * L.x / 100, cy = H * L.y / 100, base = Math.max(W, H) / 1000;
+          for (let i = 0; i < n; i++) { const ang = R() * TAU, z0 = R(), sp = L.depth / 100 * .25, ph = R() * TAU, col = pick(L, i);
+            const z = ((z0 + t * sp) % 1); const dist = Math.pow(z, 2.2) * Math.hypot(W, H) * .75; const x = cx + Math.cos(ang) * dist, y = cy + Math.sin(ang) * dist;
+            if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+            const a = Math.min(1, z * 2.2) * (1 - L.twinkle / 100 * (.5 + .5 * Math.sin(t * 3 + ph)) * .8), r = (.4 + z * 2.2) * base * 1.3;
+            c.fillStyle = hex(col, a); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } }, place: true },
+      waves: { n: 'Ondas', ic: '🌊', p: [P('count', 'Cantidad', 1, 30, 9), P('amp', 'Altura', 0, 100, 35), P('freq', 'Frecuencia', 1, 100, 25), P('thick', 'Grosor', 1, 40, 3)],
+        draw(c, L, t, W, H) { const n = L.count | 0; c.lineWidth = L.thick * Math.max(W, H) / 1000 * 1.5; c.lineCap = 'round';
+          for (let i = 0; i < n; i++) { const k = n > 1 ? i / (n - 1) : .5; c.strokeStyle = hex(mix(L.c1, L.c2, k), .25 + .75 * (1 - Math.abs(k - .5))); c.beginPath();
+            for (let x = 0; x <= W; x += 8) { const y = H * L.y / 100 + (k - .5) * H * .35 + Math.sin(x / W * TAU * L.freq / 20 + t * .9 + i * .45) * H * L.amp / 400 * (1 + Math.sin(t * .3 + i) * .3); x ? c.lineTo(x, y) : c.moveTo(x, y); }
+            c.stroke(); } } },
+      aurora: { n: 'Aurora', ic: '🌠', p: [P('bands', 'Bandas', 1, 6, 3), P('height', 'Altura', 10, 100, 55), P('flow', 'Ondulación', 0, 100, 50)],
+        draw(c, L, t, W, H) { for (let b = 0; b < L.bands; b++) { const col = pick(L, b), top = H * (.12 + b * .1), hh = H * L.height / 100;
+          // cortinas suaves: franjas finas que se superponen (sin que se noten las uniones)
+          const step = Math.max(2, W / 320);
+          for (let x = 0; x < W; x += step) { const y = top + Math.sin(x / W * 5 + t * .35 + b * 1.7) * H * L.flow / 600 + Math.sin(x / W * 13 - t * .5 + b) * H * L.flow / 1600;
+            const a = .22 * Math.pow(.55 + .45 * Math.sin(x / W * 7 + t * .6 + b * 2), 2); const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, hex(col, 0)); g.addColorStop(.18, hex(col, a)); g.addColorStop(.55, hex(col, a * .35)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.fillRect(x, y, step * 2.2, hh); } } } },
+      grid: { n: 'Geometría', ic: '🔷', p: [P('shape', 'Forma (0 líneas · 1 hexágonos · 2 triángulos · 3 puntos)', 0, 3, 1), P('size', 'Tamaño', 10, 200, 70), P('thick', 'Grosor', 1, 20, 2), P('drift', 'Movimiento', 0, 100, 30)],
+        draw(c, L, t, W, H) { const s = L.size * Math.max(W, H) / 1000, sh = L.shape | 0, off = (t * L.drift / 100 * s * .4) % (s * 2);
+          c.lineWidth = L.thick * Math.max(W, H) / 1000; c.strokeStyle = hex(L.c1, .8); c.fillStyle = hex(L.c1, .8);
+          const pulse = i => .35 + .65 * (Math.sin(t * .8 + i * .37) * .5 + .5);
+          if (sh === 0) { for (let x = -s * 2 + off; x < W + s * 2; x += s) { c.globalAlpha = pulse(x); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + H * .3, H); c.stroke(); } }
+          else if (sh === 3) { let i = 0; for (let y = -s + off / 2; y < H + s; y += s) for (let x = -s + off; x < W + s; x += s) { c.globalAlpha = pulse(i++); c.beginPath(); c.arc(x, y, c.lineWidth * 1.3, 0, TAU); c.fill(); } }
+          else { const hgt = sh === 1 ? s * Math.sqrt(3) / 2 : s * .866; let i = 0;
+            for (let r = -1, y = -hgt + (off / 2) % hgt; y < H + hgt; y += hgt, r++) for (let x = -s * 2 + (r % 2 ? s * .75 : 0) + off % (s * 1.5); x < W + s * 2; x += s * 1.5) {
+              c.globalAlpha = pulse(i++); c.beginPath(); const n = sh === 1 ? 6 : 3, rr = s / 2;
+              for (let k = 0; k <= n; k++) { const a = k * TAU / n + (sh === 2 ? (i % 2 ? Math.PI : 0) - Math.PI / 2 : 0); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; k ? c.lineTo(px, py) : c.moveTo(px, py); }
+              c.stroke(); } }
+          c.globalAlpha = 1; } },
+      tubes: { n: 'Tubos', ic: '🎚️', p: [P('count', 'Cantidad', 2, 60, 22), P('width', 'Ancho', 1, 100, 25), P('flicker', 'Movimiento', 0, 100, 40)],
+        draw(c, L, t, W, H, ctx) { const R = rnd(L.seed + 5), n = L.count | 0, w = W / n * L.width / 100;
+          for (let i = 0; i < n; i++) { const ph = R() * TAU, sp = .5 + R() * 1.5, x = (i + .5) * W / n, hgt = H * (.35 + .65 * (.5 + .5 * Math.sin(t * sp * L.flicker / 50 + ph))) * (L.react ? .6 + .4 * beat(ctx.time + i * .02, ctx.bpm) : 1);
+            const g = c.createLinearGradient(0, H, 0, H - hgt); const col = pick(L, i); g.addColorStop(0, hex(col, .95)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.fillRect(x - w / 2, H - hgt, w, hgt); } }, react: true },
+      ring: { n: 'Anillo de sonido', ic: '⭕', p: [P('radius', 'Tamaño', 5, 60, 22), P('ticks', 'Rayitas', 0, 200, 90), P('thick', 'Grosor', 1, 30, 6), P('pulse', 'Pulso', 0, 100, 60)],
+        draw(c, L, t, W, H, ctx) { const cx = W * L.x / 100, cy = H * L.y / 100, b = (L.react === false ? .3 + .2 * Math.sin(t * 2) : beat(ctx.time, ctx.bpm)) * L.pulse / 100, r = Math.min(W, H) * L.radius / 100 * (1 + b * .08), lw = L.thick * Math.min(W, H) / 500;
+          const g = c.createRadialGradient(cx, cy, r * .2, cx, cy, r * 1.05); g.addColorStop(0, hex(L.c2, .5)); g.addColorStop(.85, hex(L.c1, .35)); g.addColorStop(1, hex(L.c1, 0)); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r * 1.05, 0, TAU); c.fill();
+          c.lineWidth = lw; c.strokeStyle = hex(L.c3 || '#ffffff', .95); c.shadowColor = hex(L.c1, 1); c.shadowBlur = lw * 3; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); c.shadowBlur = 0;
+          const R = rnd(L.seed + 1); c.lineWidth = Math.max(1, lw * .45); c.strokeStyle = hex(L.c1, .9);
+          for (let i = 0; i < L.ticks; i++) { const a = i / L.ticks * TAU, v = .25 + .75 * Math.abs(Math.sin(t * 2 + i * .7 + R() * 6)) * (.4 + b), len = r * .35 * v;
+            c.beginPath(); c.moveTo(cx + Math.cos(a) * (r + lw * 1.5), cy + Math.sin(a) * (r + lw * 1.5)); c.lineTo(cx + Math.cos(a) * (r + lw * 1.5 + len), cy + Math.sin(a) * (r + lw * 1.5 + len)); c.stroke(); } }, place: true, react: true },
+      words: { n: 'Palabras', ic: '🔤', p: [P('size', 'Tamaño', 5, 60, 22), P('scroll', 'Desplazamiento', 0, 100, 20), P('rows', 'Filas', 1, 8, 3)],
+        draw(c, L, t, W, H) { const txt = (L.text || 'SANTO').toUpperCase() + '   ', fs = H * L.size / 100; c.font = `900 ${fs}px "Inter Display", Inter, Arial, sans-serif`; c.textBaseline = 'middle';
+          const tw = Math.max(1, c.measureText(txt).width);
+          for (let r = 0; r < L.rows; r++) { const y = H * (r + .5) / L.rows, dir = r % 2 ? 1 : -1, off = ((t * L.scroll * W / 900 * dir) % tw + tw) % tw;
+            c.fillStyle = hex(pick(L, r), 1); for (let x = -tw + off; x < W + tw; x += tw) c.fillText(txt, x, y); } }, text: true },
+      vignette: { n: 'Viñeta', ic: '⚫', p: [P('amount', 'Intensidad', 0, 100, 60), P('size', 'Centro libre', 0, 100, 45)],
+        draw(c, L, t, W, H) { const r = Math.hypot(W, H) / 2; const g = c.createRadialGradient(W / 2, H / 2, r * L.size / 100 * .9, W / 2, H / 2, r);
+          g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hex(L.c1 || '#000000', L.amount / 100)); c.fillStyle = g; c.fillRect(0, 0, W, H); } },
+    };
+    const COMMON = [P('opacity', 'Opacidad', 0, 100, 100), P('speed', 'Velocidad', 0, 300, 100), P('scale', 'Escala', 30, 300, 100), P('rotate', 'Rotación', -180, 180, 0), P('x', 'Posición X', 0, 100, 50), P('y', 'Posición Y', 0, 100, 50)];
+
+    function layer(type, over = {}) {
+      const T = TYPES[type]; const L = { id: Math.random().toString(36).slice(2, 9), type, on: true, blend: type === 'vignette' ? 'normal' : 'screen', c1: '#3b82f6', c2: '#8b5cf6', c3: '#ffffff', seed: Math.floor(Math.random() * 9999) + 1 };
+      [...COMMON, ...T.p].forEach(p => L[p.k] = p.v); if (T.text) L.text = 'SANTO'; if (type === 'ring' || type === 'tubes') L.react = true; if (type === 'vignette') L.c1 = '#000000';
+      return Object.assign(L, over);
+    }
+    // Plantillas por categoría (como punto de partida)
+    const PR = (name, cat, bg, layers, extra = {}) => ({ name, cat, spec: { v: 1, bg, speed: 1, bpm: 72, ...extra, layers: layers.map(([t, o]) => layer(t, { seed: 1 + (name.length * 37 + t.length * 11) % 997, ...o })) } });
+    const PRESETS = [
+      PR('Haces azules', 'Luz', '#020617', [['gradient', { c1: '#020617', c2: '#0b2a6b', c3: '#020617', blend: 'normal', angle: 100, drift: 30 }], ['beams', { c1: '#60a5fa', c2: '#93c5fd', c3: '#1d4ed8', count: 9, width: 35, angle: -22, opacity: 70 }], ['particles', { c1: '#bfdbfe', c2: '#ffffff', count: 60, size: 12, dir: 0, opacity: 70 }], ['vignette', { amount: 65 }]]),
+      PR('Rayos dorados', 'Luz', '#140800', [['glow', { c1: '#f59e0b', c2: '#7c2d12', c3: '#fff7ed', size: 70, y: 30 }], ['rays', { c1: '#fde68a', c2: '#f59e0b', count: 24, width: 35, spin: 10, y: 20, opacity: 45 }], ['haze', { c1: '#7c2d12', c2: '#b45309', opacity: 50 }], ['vignette', { amount: 70 }]]),
+      PR('Reflector', 'Luz', '#05060a', [['glow', { c1: '#a78bfa', c2: '#1e1b4b', c3: '#ffffff', size: 55, y: 0, pulse: 20 }], ['beams', { c1: '#c4b5fd', c2: '#e9d5ff', count: 4, width: 70, soft: 95, angle: 0, sweep: 50, opacity: 45 }], ['haze', { c1: '#4c1d95', c2: '#1e1b4b', opacity: 55 }], ['vignette', { amount: 75 }]]),
+      PR('Fluido violeta', 'Fluido', '#0b0418', [['blobs', { c1: '#7c3aed', c2: '#db2777', c3: '#2563eb', count: 6, size: 65, soft: 85, blend: 'screen', opacity: 85 }], ['vignette', { amount: 50 }]]),
+      PR('Atardecer', 'Fluido', '#1a0505', [['gradient', { c1: '#4c0519', c2: '#c2410c', c3: '#f59e0b', angle: 90, drift: 35, blend: 'normal' }], ['blobs', { c1: '#fb7185', c2: '#fbbf24', c3: '#f97316', count: 4, size: 70, opacity: 55 }], ['vignette', { amount: 55 }]]),
+      PR('Océano', 'Fluido', '#021014', [['gradient', { c1: '#02131a', c2: '#064e5b', c3: '#021014', angle: 90, blend: 'normal' }], ['blobs', { c1: '#06b6d4', c2: '#0ea5e9', c3: '#14b8a6', count: 5, size: 60, opacity: 60 }], ['waves', { c1: '#67e8f9', c2: '#a5f3fc', count: 7, amp: 25, opacity: 35, y: 70 }]]),
+      PR('Bokeh cálido', 'Partículas', '#0a0603', [['gradient', { c1: '#0a0603', c2: '#3b1d0a', c3: '#0a0603', angle: 90, blend: 'normal' }], ['particles', { c1: '#fbbf24', c2: '#fb923c', c3: '#fde68a', count: 55, size: 85, soft: 85, dir: 2, opacity: 70 }], ['vignette', { amount: 60 }]]),
+      PR('Lluvia de luz', 'Partículas', '#030712', [['particles', { c1: '#93c5fd', c2: '#e0e7ff', c3: '#ffffff', count: 220, size: 10, soft: 40, dir: 0 }], ['glow', { c1: '#1d4ed8', c2: '#020617', size: 90, y: 100, opacity: 60 }]]),
+      PR('Polvo de oro', 'Partículas', '#050302', [['particles', { c1: '#fcd34d', c2: '#fde68a', c3: '#ffffff', count: 160, size: 9, soft: 30, dir: 3 }], ['glow', { c1: '#b45309', c2: '#1c0a00', size: 80, opacity: 50 }], ['vignette', { amount: 70 }]]),
+      PR('Galaxia', 'Espacio', '#000005', [['blobs', { c1: '#4c1d95', c2: '#1e3a8a', c3: '#831843', count: 5, size: 70, soft: 90, opacity: 50 }], ['stars', { c1: '#ffffff', c2: '#bfdbfe', c3: '#fde68a', count: 500, depth: 12, twinkle: 60 }]]),
+      PR('Viaje estelar', 'Espacio', '#000000', [['stars', { c1: '#ffffff', c2: '#93c5fd', count: 700, depth: 70, twinkle: 20 }], ['glow', { c1: '#1d4ed8', c2: '#000000', size: 35, opacity: 60 }]]),
+      PR('Aurora', 'Naturaleza', '#010409', [['aurora', { c1: '#34d399', c2: '#22d3ee', c3: '#a78bfa', bands: 3, height: 55, flow: 55, blend: 'add' }], ['stars', { c1: '#ffffff', c2: '#d1fae5', count: 250, depth: 0, twinkle: 70, opacity: 70 }], ['vignette', { amount: 50 }]]),
+      PR('Bosque en niebla', 'Naturaleza', '#020a05', [['gradient', { c1: '#021208', c2: '#0f3b23', c3: '#021208', angle: 90, blend: 'normal' }], ['haze', { c1: '#4ade80', c2: '#86efac', density: 6, size: 60, opacity: 16 }], ['rays', { c1: '#dcfce7', c2: '#166534', count: 10, width: 18, spin: 3, y: -15, fade: 70, opacity: 16 }]]),
+      PR('Hexágonos', 'Geometría', '#020617', [['gradient', { c1: '#020617', c2: '#0c4a6e', c3: '#020617', angle: 120, blend: 'normal' }], ['grid', { c1: '#38bdf8', shape: 1, size: 90, thick: 2, drift: 25, opacity: 55 }], ['glow', { c1: '#0ea5e9', c2: '#020617', size: 60, opacity: 55 }], ['vignette', { amount: 70 }]]),
+      PR('Líneas', 'Geometría', '#09090b', [['grid', { c1: '#e4e4e7', shape: 0, size: 60, thick: 1, drift: 40, opacity: 40 }], ['blobs', { c1: '#6366f1', c2: '#ec4899', count: 3, size: 70, opacity: 45 }], ['vignette', { amount: 65 }]]),
+      PR('Ondas', 'Geometría', '#030712', [['waves', { c1: '#60a5fa', c2: '#c084fc', count: 14, amp: 40, freq: 20, thick: 2 }], ['vignette', { amount: 55 }]]),
+      PR('Anillo', 'Sonido', '#000208', [['ring', { c1: '#3b82f6', c2: '#1e3a8a', c3: '#ffffff', radius: 22, ticks: 90 }], ['stars', { c1: '#93c5fd', c2: '#ffffff', count: 200, depth: 8, twinkle: 50, opacity: 70 }]]),
+      PR('Ecualizador', 'Sonido', '#05010f', [['tubes', { c1: '#a855f7', c2: '#3b82f6', c3: '#ec4899', count: 32, width: 55, flicker: 60, react: true }], ['glow', { c1: '#6d28d9', c2: '#05010f', size: 70, y: 100, opacity: 55 }], ['vignette', { amount: 50 }]]),
+      PR('Santo', 'Palabras', '#05060a', [['gradient', { c1: '#05060a', c2: '#1e1b4b', c3: '#05060a', angle: 90, blend: 'normal' }], ['words', { c1: '#ffffff', c2: '#c7d2fe', text: 'SANTO', size: 26, rows: 3, scroll: 20, opacity: 9, blend: 'screen' }], ['glow', { c1: '#6366f1', c2: '#05060a', size: 60, opacity: 50 }], ['vignette', { amount: 70 }]]),
+      PR('Aleluya', 'Palabras', '#0a0603', [['blobs', { c1: '#b45309', c2: '#7c2d12', count: 4, size: 70, opacity: 60 }], ['words', { c1: '#fde68a', c2: '#ffffff', text: 'ALELUYA', size: 18, rows: 4, scroll: 25, opacity: 10 }], ['vignette', { amount: 65 }]]),
+    ];
+    const CATS = ['Todas', ...[...new Set(PRESETS.map(p => p.cat))]];
+
+    // --- dibujo de un cuadro ---
+    function frame(c, spec, time, W, H) {
+      c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = spec.bg || '#000'; c.fillRect(0, 0, W, H);
+      const ctx = { time: time, bpm: spec.bpm || 72 };
+      for (const L of spec.layers || []) {
+        const T = TYPES[L.type]; if (!T || !L.on || !(L.opacity > 0)) continue;
+        c.save(); c.globalCompositeOperation = BLENDS[L.blend] || 'source-over'; c.globalAlpha = Math.min(1, L.opacity / 100);
+        const sc = (L.scale ?? 100) / 100, rot = (L.rotate || 0) * Math.PI / 180;
+        if (sc !== 1 || rot) { c.translate(W / 2, H / 2); c.rotate(rot); c.scale(sc, sc); c.translate(-W / 2, -H / 2); }
+        if (!T.place && (L.x !== 50 || L.y !== 50)) c.translate((L.x - 50) / 100 * W, (L.y - 50) / 100 * H);
+        const lt = time * ((L.speed ?? 100) / 100);
+        try { T.draw(c, L, lt, W, H, ctx); } catch (e) { }
+        c.restore();
+      }
+      c.restore();
+    }
+    // Reproduce un fondo en un <canvas>. Devuelve { set(spec), stop() }.
+    // Resolución: como máximo 1280×720 (o la que se pida); con thumb dibuja un solo cuadro.
+    function play(canvas, spec, opts = {}) {
+      const W = opts.w || (opts.thumb ? 384 : 1280), H = opts.h || Math.round(W * 9 / 16);
+      canvas.width = W; canvas.height = H; const c = canvas.getContext('2d');
+      let cur = spec, raf = 0, stopped = false, last = 0; const t0 = performance.now() - (opts.offset || 0) * 1000;
+      const fps = opts.fps || 30;
+      const tick = now => {
+        if (stopped) return; raf = requestAnimationFrame(tick);
+        if (now - last < 1000 / fps - 2) return; last = now;
+        if (opts.paused && opts.paused()) return;
+        frame(c, cur, ((now - t0) / 1000) * (cur.speed ?? 1), W, H);
+      };
+      if (opts.thumb) frame(c, cur, opts.at ?? 6, W, H); else raf = requestAnimationFrame(tick);
+      return { set(s) { cur = s; if (opts.thumb) frame(c, cur, opts.at ?? 6, W, H); }, stop() { stopped = true; cancelAnimationFrame(raf); }, canvas };
+    }
+    function thumb(spec, w = 320, at = 6) { const cv = document.createElement('canvas'); play(cv, spec, { thumb: true, w, at }); return cv.toDataURL('image/jpeg', .82); }
+    const hash = spec => { const s = JSON.stringify(spec || {}); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+    return { TYPES, COMMON, BLEND_NAMES, PRESETS, CATS, layer, frame, play, thumb, hash, mix };
+  })();
+
+  g.CP = { BD, parseSong, rowsHTML, isChord, isChordLine, transposeText, esc, renderMain, renderStage, renderLower, fitText, fmtCountdown, fmtTime, fullTheme, DEFAULT_THEME, STAGE_DEFAULT, LOWER_DEFAULT, ensureFonts, hexA, setMedia, applyFit, chordName };
 })(window);

@@ -1225,7 +1225,25 @@ function tabCd(body) {
 
 // ---------- Temas ----------
 function tabThemes(body) {
-  body.innerHTML = `<button id="thNew">＋ Nuevo tema</button><div class="muted">Clic para editar. ⭐ = tema por defecto de las canciones.</div><div class="grid-media" id="thGrid"></div>`;
+  const gens = genBackgrounds();
+  body.innerHTML = `<div class="toolbar"><button id="thNew">＋ Nuevo tema</button><button id="bdNew" class="primary" title="Crear un fondo animado propio (haces de luz, partículas, estrellas, ondas…)">✨ Crear fondo</button></div>
+    <div class="muted">Clic para editar. ⭐ = tema por defecto de las canciones.</div><div class="grid-media" id="thGrid"></div>
+    ${gens.length ? `<div class="th-sub">✨ Fondos creados <span class="muted">· clic para editar, clic derecho para más</span></div><div class="grid-media" id="bdGrid"></div>` : ''}`;
+  $('#bdNew').onclick = () => openBackdropEditor();
+  if (gens.length) {
+    const gg = $('#bdGrid');
+    for (const b of gens) {
+      const d = document.createElement('div'); d.className = 'thumb'; d.title = b.name + ' · clic para editar';
+      d.innerHTML = `<div class="pv"><img src="${b.thumb || ''}" style="width:100%;height:100%;object-fit:cover"></div><div class="nm">${esc(b.name)}</div>`;
+      d.onclick = () => openBackdropEditor(b);
+      d.oncontextmenu = e => ctxMenu(e, [['✎ Editar fondo', () => openBackdropEditor(b)],
+        ['🎨 Crear un tema con este fondo', () => { const base = findTheme(currentThemeId()) || db.themes[0]; const t = { ...JSON.parse(JSON.stringify(base)), id: uid(), name: b.name, bg: { kind: 'gen', spec: b.spec, name: b.name, genId: b.id, opacity: 100 } }; db.themes.push(t); save('themes'); setGlobalTheme(t.id); renderTab(); toast('Tema “' + b.name + '” creado y en uso'); }],
+        ['🎬 Exportar como video…', () => exportBackdropVideo({ kind: 'gen', spec: b.spec, name: b.name }, d)],
+        ['⧉ Duplicar', () => { db.backgrounds.push({ ...JSON.parse(JSON.stringify(b)), id: uid(), name: b.name + ' (copia)' }); save('backgrounds'); renderTab(); }], '-',
+        ['🗑 Borrar fondo', () => { if (confirm('¿Borrar el fondo “' + b.name + '”? Los temas que lo usan lo conservan.')) { db.backgrounds = db.backgrounds.filter(x => x !== b); save('backgrounds'); renderTab(); } }, 1]]);
+      gg.appendChild(d);
+    }
+  }
   const g = $('#thGrid');
   for (const t of db.themes) {
     const d = document.createElement('div'); d.className = 'thumb';
@@ -1339,7 +1357,7 @@ async function editTheme(t) {
   f('tCancel').onclick = closeModal;
   f('tSave').onclick = () => { read(); Object.assign(t, JSON.parse(JSON.stringify(th))); save('themes'); closeModal(); if (tab === 'themes') renderTab(); renderCenter(); renderThemeStrip?.(); relive(); toast('Tema guardado'); };
 }
-const bgLabel = bg => !bg ? '—' : bg.kind === 'color' ? 'Color' : bg.kind === 'transparent' ? 'Transparente' : bg.kind === 'none' ? 'Ninguno' : (bg.name || (bg.kind === 'video' ? 'Video' : 'Imagen'));
+const bgLabel = bg => !bg ? '—' : bg.kind === 'gen' ? '✨ ' + (bg.name || 'Fondo creado') : bg.kind === 'color' ? 'Color' : bg.kind === 'transparent' ? 'Transparente' : bg.kind === 'none' ? 'Ninguno' : (bg.name || (bg.kind === 'video' ? 'Video' : 'Imagen'));
 
 // Selector de fondo (estilo Holyrics): Mis imágenes · Mis videos · Color · Transparente
 async function addBackgrounds(list) {
@@ -1351,7 +1369,7 @@ function pickBackground(cb, second = false) {
   let btab = 'image';
   const open = second ? openModal2 : openModal, close = second ? closeModal2 : closeModal;
   open(`<h3>Fondo del tema</h3><div class="muted" style="margin:-6px 0 8px">Estos fondos son solo para temas (detrás de la letra). Lo que querés pasar como imagen o video a la iglesia va en Medios.</div><div class="mtabs" id="bgTabs">
-    <button data-k="image">Fondos: imágenes (${db.backgrounds.filter(m => m.kind === 'image').length})</button><button data-k="video">Fondos: videos (${db.backgrounds.filter(m => m.kind === 'video').length})</button><button data-k="color">Color</button><button data-k="transparent">Transparente</button></div>
+    <button data-k="image">Fondos: imágenes (${db.backgrounds.filter(m => m.kind === 'image').length})</button><button data-k="video">Fondos: videos (${db.backgrounds.filter(m => m.kind === 'video').length})</button><button data-k="gen">✨ Creados (${db.backgrounds.filter(m => m.kind === 'gen').length})</button><button data-k="color">Color</button><button data-k="transparent">Transparente</button></div>
     <div id="bgBody" style="flex:1;overflow:auto;min-height:340px"></div>
     <div class="btns"><button id="bgCancel">Cancelar</button></div>`);
   const draw = () => {
@@ -1362,6 +1380,21 @@ function pickBackground(cb, second = false) {
         <div class="grid-media" style="grid-template-columns:repeat(8,1fr);margin-top:12px">${['#000000', '#0d2a52', '#1b1b1b', '#3b0a0a', '#0b3b2a', '#2b1a4a', '#ececec', '#ffffff'].map(c => `<div class="thumb" data-c="${c}" style="background:${c}"></div>`).join('')}</div>`;
       $('#bgCok').onclick = () => { close(); cb({ kind: 'color', color: $('#bgC').value }); };
       body.querySelectorAll('[data-c]').forEach(d => d.onclick = () => { close(); cb({ kind: 'color', color: d.dataset.c }); });
+      return;
+    }
+    if (btab === 'gen') {
+      body.innerHTML = `<div class="grid-media" style="grid-template-columns:repeat(5,1fr)" id="bgGen"></div>`;
+      const gg = $('#bgGen');
+      const nw = document.createElement('div'); nw.className = 'drop'; nw.innerHTML = '✨ Crear un fondo nuevo';
+      nw.onclick = () => openBackdropEditor(null, bg => { close(); cb(bg); });
+      for (const b of db.backgrounds.filter(x => x.kind === 'gen')) {
+        const d = document.createElement('div'); d.className = 'thumb';
+        d.innerHTML = `<img src="${b.thumb || ''}"><div class="nm">✨ ${esc(b.name)}</div><div class="acts"></div>`;
+        d.querySelector('.acts').append(btn('✎', () => openBackdropEditor(b, bg => { close(); cb(bg); })));
+        d.onclick = e => { if (e.target.closest('.acts')) return; close(); cb({ kind: 'gen', spec: JSON.parse(JSON.stringify(b.spec)), name: b.name, genId: b.id }); };
+        gg.appendChild(d);
+      }
+      gg.appendChild(nw);
       return;
     }
     if (btab === 'transparent') { body.innerHTML = `<div class="muted">Sin fondo (útil para OBS / transmisión).</div><button class="primary" id="bgT">Usar transparente</button>`; $('#bgT').onclick = () => { close(); cb({ kind: 'transparent' }); }; return; }
@@ -2094,3 +2127,183 @@ window.addEventListener('resize', () => { $('#preview')._init = false; $('#previ
   outStatus(await window.api.outputStatus());
   push();
 })();
+
+// =====================================================================
+// ✨ Crear fondo: editor de fondos animados con capas (como los “Backdrops” de ProPresenter)
+// Se guarda en db.backgrounds como { id, name, kind: 'gen', spec, thumb } y se usa en cualquier tema.
+// =====================================================================
+const BD = CP.BD;
+const clone = o => JSON.parse(JSON.stringify(o));
+const newIds = spec => { spec.layers.forEach(L => L.id = uid()); return spec; };
+function genBackgrounds() { return db.backgrounds.filter(b => b.kind === 'gen'); }
+
+// item: fondo creado a editar (o null para uno nuevo). onUse(bg): si viene, el botón principal devuelve el fondo para usarlo en un tema.
+function openBackdropEditor(item = null, onUse = null) {
+  const spec = item ? clone(item.spec) : newIds(clone(BD.PRESETS[0].spec));
+  let sel = spec.layers.length - 1, cat = 'Todas', paused = false, name = item ? item.name : '', player = null;
+  const ov = document.createElement('div'); ov.id = 'bdOverlay';
+  ov.innerHTML = `<div class="bde-box">
+    <div class="bde-head"><h3>✨ ${item ? 'Editar fondo' : 'Crear fondo'}</h3><span class="muted">Elegí una plantilla y ajustala con capas. Se mueve en vivo en el proyector.</span><span class="grow"></span><button class="bde-x" id="bdClose" title="Cerrar">✕</button></div>
+    <div class="bde">
+      <div class="bde-l">
+        <div class="bde-pv"><canvas id="bdCv"></canvas></div>
+        <div class="bde-bar">
+          <button id="bdPlay" title="Pausar / seguir">⏸</button>
+          <label>Velocidad <input type="range" id="bdSpeed" min="0" max="3" step="0.05"><b id="bdSpeedV"></b></label>
+          <label title="Pulso para las capas que “laten” (anillo, ecualizador, brillo)">Pulso <input type="number" id="bdBpm" min="30" max="200" step="1"> lpm</label>
+          <span class="grow"></span><button id="bdRandom" title="Mezclar colores y formas al azar">🎲 Sorprendeme</button>
+        </div>
+        <div class="bde-cats" id="bdCats"></div>
+        <div class="bde-presets" id="bdPresets"></div>
+      </div>
+      <div class="bde-r">
+        <div class="bde-sec"><div class="bde-h">Colores</div>
+          <div class="bde-row"><span>Fondo</span><input type="color" id="bdBg"></div>
+          <div class="bde-row"><span>Paleta</span><span class="bde-pal" id="bdPal"></span><button id="bdPalApply" title="Pinta todas las capas con estos colores">Aplicar a todo</button></div>
+        </div>
+        <div class="bde-sec bde-lay"><div class="bde-h">Capas <span class="grow"></span><button id="bdAdd">＋ Capa</button></div><div id="bdLayers"></div></div>
+        <div class="bde-sec bde-props" id="bdProps"></div>
+      </div>
+    </div>
+    <div class="bde-foot"><input id="bdName" placeholder="Nombre del fondo (por ejemplo: Haces azules)"><span class="grow"></span>
+      <button id="bdExport" title="Graba unos segundos como video y lo agrega a Medios">🎬 Exportar video…</button>
+      <button id="bdSave">Guardar fondo</button>
+      <button class="primary" id="bdUse">${onUse ? 'Usar en este tema' : 'Guardar y crear un tema'}</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const q = s => ov.querySelector(s);
+  const close = () => { player?.stop(); ov.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  player = BD.play(q('#bdCv'), spec, { w: 1280, paused: () => paused });
+  q('#bdName').value = name;
+  q('#bdSpeed').value = spec.speed ?? 1; q('#bdSpeedV').textContent = (spec.speed ?? 1).toFixed(2) + '×';
+  q('#bdBpm').value = spec.bpm || 72; q('#bdBg').value = spec.bg || '#000000';
+  q('#bdSpeed').oninput = e => { spec.speed = +e.target.value; q('#bdSpeedV').textContent = spec.speed.toFixed(2) + '×'; };
+  q('#bdBpm').oninput = e => { spec.bpm = Math.max(30, Math.min(200, +e.target.value || 72)); };
+  q('#bdBg').oninput = e => { spec.bg = e.target.value; };
+  q('#bdPlay').onclick = () => { paused = !paused; q('#bdPlay').textContent = paused ? '▶' : '⏸'; };
+  q('#bdClose').onclick = close;
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  // paleta: arranca con los colores de las capas
+  const pal = [...new Set(spec.layers.flatMap(L => [L.c1, L.c2, L.c3]).filter(Boolean))].slice(0, 4);
+  while (pal.length < 4) pal.push(['#3b82f6', '#8b5cf6', '#ec4899', '#ffffff'][pal.length]);
+  const drawPal = () => { q('#bdPal').innerHTML = pal.map((c, i) => `<input type="color" value="${c}" data-i="${i}">`).join(''); q('#bdPal').querySelectorAll('input').forEach(inp => inp.oninput = () => pal[+inp.dataset.i] = inp.value); };
+  drawPal();
+  q('#bdPalApply').onclick = () => { spec.layers.forEach((L, i) => { if (L.type === 'vignette') return; L.c1 = pal[i % 4]; L.c2 = pal[(i + 1) % 4]; L.c3 = pal[(i + 2) % 4]; }); drawProps(); toast('Colores aplicados a todas las capas'); };
+
+  // plantillas
+  const drawCats = () => { q('#bdCats').innerHTML = BD.CATS.map(c => `<button data-c="${c}" class="${c === cat ? 'on' : ''}">${c}</button>`).join(''); q('#bdCats').querySelectorAll('button').forEach(b => b.onclick = () => { cat = b.dataset.c; drawCats(); drawPresets(); }); };
+  const thumbs = {};
+  const drawPresets = () => {
+    const box = q('#bdPresets'); box.innerHTML = '';
+    BD.PRESETS.filter(p => cat === 'Todas' || p.cat === cat).forEach(p => {
+      const d = document.createElement('button'); d.className = 'bde-pr'; d.title = 'Usar la plantilla “' + p.name + '”';
+      d.innerHTML = `<img src="${thumbs[p.name] || (thumbs[p.name] = BD.thumb(p.spec, 240))}"><span>${esc(p.name)}</span>`;
+      d.onclick = () => { const s2 = newIds(clone(p.spec)); Object.keys(spec).forEach(k => delete spec[k]); Object.assign(spec, s2); sel = spec.layers.length - 1; if (!q('#bdName').value || BD.PRESETS.some(x => x.name === q('#bdName').value)) q('#bdName').value = p.name;
+        q('#bdBg').value = spec.bg; q('#bdSpeed').value = spec.speed; q('#bdSpeedV').textContent = spec.speed.toFixed(2) + '×'; q('#bdBpm').value = spec.bpm; drawLayers(); drawProps(); };
+      box.appendChild(d);
+    });
+  };
+  // capas (la de arriba de la lista es la que se ve encima)
+  const drawLayers = () => {
+    const box = q('#bdLayers'); box.innerHTML = '';
+    spec.layers.map((L, i) => [L, i]).reverse().forEach(([L, i]) => {
+      const T = BD.TYPES[L.type]; const d = document.createElement('div'); d.className = 'bde-li' + (i === sel ? ' sel' : '') + (L.on ? '' : ' off');
+      d.innerHTML = `<button class="eye" title="${L.on ? 'Ocultar' : 'Mostrar'} capa">${L.on ? '👁' : '◌'}</button><span class="ic">${T.ic}</span><span class="nm">${esc(T.n)}</span><span class="sw" style="background:linear-gradient(90deg,${L.c1},${L.c2})"></span>
+        <button data-a="up" title="Subir">▲</button><button data-a="down" title="Bajar">▼</button><button data-a="dup" title="Duplicar">⧉</button><button data-a="del" title="Borrar capa">🗑</button>`;
+      d.onclick = e => { const a = e.target.closest('button'); if (!a) { sel = i; drawLayers(); drawProps(); return; }
+        if (a.classList.contains('eye')) { L.on = !L.on; }
+        else if (a.dataset.a === 'up' && i < spec.layers.length - 1) { [spec.layers[i], spec.layers[i + 1]] = [spec.layers[i + 1], spec.layers[i]]; sel = i + 1; }
+        else if (a.dataset.a === 'down' && i > 0) { [spec.layers[i], spec.layers[i - 1]] = [spec.layers[i - 1], spec.layers[i]]; sel = i - 1; }
+        else if (a.dataset.a === 'dup') { const c = clone(L); c.id = uid(); c.seed = Math.floor(Math.random() * 9999) + 1; spec.layers.splice(i + 1, 0, c); sel = i + 1; }
+        else if (a.dataset.a === 'del') { spec.layers.splice(i, 1); sel = Math.min(sel, spec.layers.length - 1); }
+        drawLayers(); drawProps(); };
+      box.appendChild(d);
+    });
+    if (!spec.layers.length) box.innerHTML = '<div class="muted" style="padding:10px">Sin capas. Tocá “＋ Capa” o elegí una plantilla.</div>';
+  };
+  q('#bdAdd').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    ctxMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left - 120, clientY: r.bottom + 4 }, Object.entries(BD.TYPES).map(([k, T]) => [T.ic + '  ' + T.n, () => { spec.layers.push(BD.layer(k, { c1: pal[0], c2: pal[1], c3: pal[2] })); sel = spec.layers.length - 1; drawLayers(); drawProps(); }]));
+  };
+  // controles de la capa elegida
+  const drawProps = () => {
+    const box = q('#bdProps'); const L = spec.layers[sel];
+    if (!L) { box.innerHTML = ''; return; }
+    const T = BD.TYPES[L.type];
+    const slider = p => `<div class="bde-sl"><span>${p.n.replace(/ \(.*/, '')}</span>${/\(/.test(p.n) ? `<select data-k="${p.k}">${p.n.match(/\((.*)\)/)[1].split(' · ').map(o => { const [v, ...n] = o.split(' '); return `<option value="${v}" ${+v === +L[p.k] ? 'selected' : ''}>${n.join(' ')}</option>`; }).join('')}</select>` : `<input type="range" data-k="${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${L[p.k]}"><b>${Math.round(L[p.k])}</b>`}</div>`;
+    box.innerHTML = `<div class="bde-h">${T.ic} ${esc(T.n)} <span class="grow"></span><button id="bdSeed" title="Misma capa con otra distribución al azar">🎲 Variación</button></div>
+      <div class="bde-row"><span>Colores</span>${(L.type === 'vignette' ? ['c1'] : ['c1', 'c2', 'c3']).map(k => `<input type="color" data-c="${k}" value="${L[k] || '#ffffff'}">`).join('')}
+        <span>Mezcla</span><select data-k="blend">${BD.BLEND_NAMES.map(([v, n]) => `<option value="${v}" ${v === L.blend ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${T.text ? `<div class="bde-row"><span>Texto</span><input id="bdText" value="${esc(L.text || '')}" maxlength="40"></div>` : ''}
+      ${T.react ? `<label class="bde-row chk"><input type="checkbox" id="bdReact" ${(L.type === 'ring' ? L.react !== false : !!L.react) ? 'checked' : ''}> Late con el pulso</label>` : ''}
+      <div class="bde-grp">Forma</div>${T.p.map(slider).join('')}
+      <div class="bde-grp">Lugar y movimiento</div>${BD.COMMON.map(slider).join('')}`;
+    box.querySelectorAll('input[type=range]').forEach(inp => inp.oninput = () => { L[inp.dataset.k] = +inp.value; inp.nextElementSibling.textContent = Math.round(+inp.value); });
+    box.querySelectorAll('select[data-k]').forEach(sl => sl.onchange = () => { L[sl.dataset.k] = sl.dataset.k === 'blend' ? sl.value : +sl.value; });
+    box.querySelectorAll('[data-c]').forEach(inp => inp.oninput = () => { L[inp.dataset.c] = inp.value; drawLayers(); });
+    q('#bdText') && (q('#bdText').oninput = e => L.text = e.target.value);
+    q('#bdReact') && (q('#bdReact').onchange = e => L.react = e.target.checked);
+    q('#bdSeed').onclick = () => { L.seed = Math.floor(Math.random() * 9999) + 1; };
+  };
+  q('#bdRandom').onclick = () => {
+    const P = BD.PRESETS[Math.floor(Math.random() * BD.PRESETS.length)];
+    const hue = () => '#' + [0, 0, 0].map(() => Math.floor(40 + Math.random() * 215).toString(16).padStart(2, '0')).join('');
+    const s2 = newIds(clone(P.spec)); const pl = [hue(), hue(), hue()];
+    s2.layers.forEach((L, i) => { if (L.type !== 'vignette') { L.c1 = pl[i % 3]; L.c2 = pl[(i + 1) % 3]; L.c3 = '#ffffff'; } L.seed = Math.floor(Math.random() * 9999) + 1; });
+    s2.bg = BD.mix(pl[0], '#000000', .9);
+    Object.keys(spec).forEach(k => delete spec[k]); Object.assign(spec, s2); sel = spec.layers.length - 1; q('#bdBg').value = spec.bg; drawLayers(); drawProps();
+  };
+  const result = () => ({ kind: 'gen', spec: clone(spec), name: q('#bdName').value.trim() || 'Fondo creado' });
+  const store = () => {
+    const r = result(); const thumb = BD.thumb(r.spec, 320);
+    if (item && db.backgrounds.includes(item)) Object.assign(item, { name: r.name, spec: r.spec, thumb });
+    else { item = { id: uid(), name: r.name, kind: 'gen', spec: r.spec, thumb }; db.backgrounds.push(item); }
+    save('backgrounds');
+    // los temas que ya usan este fondo se actualizan
+    let changed = false; db.themes.forEach(t => { if (t.bg && t.bg.kind === 'gen' && t.bg.genId === item.id) { t.bg = { ...t.bg, spec: r.spec, name: r.name }; changed = true; } });
+    if (changed) { save('themes'); push(); }
+    return item;
+  };
+  q('#bdSave').onclick = () => { store(); toast('Fondo guardado: ' + item.name); if (tab === 'themes') renderTab(); close(); };
+  q('#bdUse').onclick = () => {
+    const it = store();
+    const bg = { kind: 'gen', spec: clone(it.spec), name: it.name, genId: it.id, opacity: 100 };
+    if (onUse) { onUse(bg); close(); return; }
+    const base = findTheme(currentThemeId()) || db.themes[0];
+    const t = { ...clone(base), id: uid(), name: it.name, bg };
+    db.themes.push(t); save('themes'); setGlobalTheme(t.id);
+    toast('Tema “' + t.name + '” creado y en uso'); if (tab === 'themes') renderTab(); close();
+  };
+  q('#bdExport').onclick = () => exportBackdropVideo(result());
+  drawCats(); drawPresets(); drawLayers(); drawProps();
+}
+
+// Graba el fondo como video (para usarlo en otros programas o como medio) y lo agrega a Medios
+function exportBackdropVideo(r, anchor) {
+  const at = (anchor || document.querySelector('#bdExport'))?.getBoundingClientRect() || { left: 200, top: 200 };
+  ctxMenu({ preventDefault() {}, stopPropagation() {}, clientX: at.left, clientY: at.top - 170 }, [10, 20, 30, 60].map(n => ['🎬 Video de ' + n + ' segundos', () => recordBackdrop(r, n)]));
+}
+function recordBackdrop(r, S2) {
+  const cv = document.createElement('canvas'); const pl = BD.play(cv, r.spec, { w: 1920, h: 1080, fps: 30 });
+  const stream = cv.captureStream(30);
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12e6 });
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const ov = document.createElement('div'); ov.id = 'bdRec'; ov.innerHTML = `<div class="bde-rec"><b>🎬 Grabando “${esc(r.name)}”…</b><div class="bar"><i></i></div><span class="muted">Dejá la ventana abierta. Tarda ${S2} segundos.</span></div>`; document.body.appendChild(ov);
+  const t0 = performance.now(); const iv = setInterval(() => { ov.querySelector('i').style.width = Math.min(100, (performance.now() - t0) / (S2 * 10)) + '%'; }, 200);
+  rec.onstop = async () => {
+    clearInterval(iv); pl.stop(); ov.querySelector('b').textContent = '🎬 Guardando en Medios…';
+    try {
+      const buf = await new Blob(chunks, { type: 'video/webm' }).arrayBuffer();
+      const m = await window.api.mediaFromBuffer({ name: r.name + '.webm', data: buf, secs: S2 });
+      if (!m || m.error) throw new Error(m?.error || 'no se pudo guardar');
+      db.media.push({ id: uid(), name: r.name, kind: m.kind || 'video', url: m.url, fit: 'cover', loop: true }); save('media');
+      toast('Video agregado a Medios: ' + r.name);
+      if (tab === 'media') renderTab();
+    } catch (e) { alert('No se pudo exportar el video: ' + e.message); }
+    ov.remove();
+  };
+  rec.start(500); setTimeout(() => rec.state !== 'inactive' && rec.stop(), S2 * 1000);
+}
