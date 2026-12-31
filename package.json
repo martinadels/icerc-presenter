@@ -1,7 +1,7 @@
 {
   "name": "icerc-presenter",
   "productName": "ICERC Presenter",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "ICERC Presenter — proyección para la iglesia",
   "main": "src/boot.js",
   "scripts": {
