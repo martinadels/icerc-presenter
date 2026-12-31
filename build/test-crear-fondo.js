@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
   ok('Botón “✨ Crear fondo” en Temas', !!(await C(`!!document.querySelector('#bdNew')`)));
   await C(`document.querySelector('#bdNew').click()`); await wait(1500);
   ok('Se abre el editor', !!(await C(`!!document.querySelector('#bdOverlay .bde')`)));
-  ok('Plantillas', (await C(`document.querySelectorAll('.bde-pr').length`)) === 20);
+  ok('Plantillas', (await C(`document.querySelectorAll('.bde-pr').length`)) >= 40);
   fs.writeFileSync('/tmp/bdt/editor.png', (await w.capturePage()).toPNG());
   // plantilla Galaxia
   await C(`[...document.querySelectorAll('.bde-pr')].find(b=>/Galaxia/.test(b.textContent)).click()`); await wait(500);

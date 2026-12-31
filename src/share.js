@@ -45,7 +45,10 @@ module.exports = function makeShare({ DATA, MEDIA, FONTS, BIBLES, version }) {
     const zip = new AdmZip();
     const files = {};
     for (const k of LISTS) if (pick[k].length) files[k + '.json'] = JSON.stringify(pick[k]);
-    if (cats.settings) files['settings.json'] = JSON.stringify(read('settings.json', {}));
+    if (cats.settings) { const st = read('settings.json', {}); // las contraseñas y claves no viajan en los respaldos
+      if (st.obs && st.obs.ws) st.obs = { ...st.obs, ws: { ...st.obs.ws, password: '' } };
+      if (st.ai) st.ai = { ...st.ai, key: '' };
+      files['settings.json'] = JSON.stringify(st); }
     else { const st = read('settings.json', {}); files['settings.json'] = JSON.stringify({ fonts: st.fonts || [] }); }
     if (cats.studio) { const st = read('stream.json', null); if (st) { const c = { ...st }; delete c.targets; files['stream.json'] = JSON.stringify(c); } }
     // medios y fuentes usados

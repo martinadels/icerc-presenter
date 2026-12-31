@@ -21,9 +21,14 @@
     <button id="btnBlack" title="Pantalla en negro (F10)"><b>F10</b><span class="lb">Negro</span></button>
     <button id="btnClear" title="Salir de la presentación (Esc)"><b>Esc</b><span class="lb">Salir</span></button>
   </div>
+  <span class="sep"></span>
+  <span class="msggroup"><input id="stageMsg" placeholder="Mensaje al retorno…">
+  <button id="btnMsgShow" title="Mostrar el mensaje en el retorno">▶</button>
+  <button id="btnMsgClear" title="Sacar el mensaje del retorno">⏹</button></span>
   <span class="grow"></span>
   <button id="btnClearAll" class="clear-all" title="Saca la letra, imágenes y videos, y deja el fondo del tema"><i>⏹</i><span class="lb">Limpiar todo</span></button>
   <div class="hgroup hright">
+    <button id="btnAI" title="Asistente IA: pedile cosas en tus palabras"><i>✨</i><span class="lb lb2">Asistente</span></button>
     <button id="btnView" title="Elegir qué secciones se ven en la pantalla"><i>▦</i><span class="lb lb2">Vista</span></button>
     <button id="btnPhones" title="Controlar desde el celular o la tablet, página del predicador y OBS"><i>📱</i><span class="lb lb2">Control celular</span></button>
     <button id="btnSettings" title="Configuración"><i>⚙</i><span class="lb lb2">Configuración</span></button>
@@ -65,7 +70,6 @@
       <button id="clrAll" class="danger" title="Saca todo y deja el fondo del tema en el proyector (Esc además muestra la pantalla de la compu)">⏹ Sacar todo</button>
     </div>
     <div class="bgbar"><span>Tema:</span><span id="bgName">—</span><button id="bgPick" title="Cambiar el tema">Cambiar…</button></div>
-    <div class="msgbar"><input id="stageMsg" placeholder="Mensaje al retorno…"><button id="btnMsgShow" title="Mostrar el mensaje en el retorno">▶</button><button id="btnMsgClear" title="Sacar el mensaje del retorno">⏹</button></div>
     <div class="timerbar">
       <span>⏱ Retorno</span>
       <input type="number" id="tMin" value="30" min="1" title="Minutos">
@@ -106,5 +110,6 @@
 <script src="bible-data.js"></script>
 <script src="control.js"></script>
 <script src="layout.js"></script>
+<script src="assistant.js"></script>
 </body>
 </html>

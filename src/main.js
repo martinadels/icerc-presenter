@@ -351,6 +351,21 @@ ipcMain.handle('bible:delete', (_e, id) => { fs.rmSync(path.join(BIBLES, id + '.
 ipcMain.handle('capture:sources', async () => (await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 320, height: 180 } }))
   .filter(s => !/ICERC Presenter|Proyector|Retorno|Monitor/.test(s.name))
   .map(s => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() })));
+// ---------- OBS por WebSocket ----------
+const obsWs = require('./obs-ws').createObs({ onStatus: st => control?.webContents.send('obsws:status', st) });
+const obsCfg = w => ({ host: w.host || '127.0.0.1', port: +w.port || 4455, password: w.password || '', scene: w.scene || '', name: w.name || 'ICERC Zócalo', url: `http://127.0.0.1:${PORT}/obs` });
+ipcMain.handle('obsws:start', (_e, w) => { obsWs.start(obsCfg(w)); return obsWs.status(); });
+ipcMain.handle('obsws:stop', () => { obsWs.stop(); return obsWs.status(); });
+ipcMain.handle('obsws:status', () => obsWs.status());
+ipcMain.handle('obsws:scenes', async () => { try { return await obsWs.scenes(); } catch { return []; } });
+ipcMain.handle('obsws:refresh', async () => { try { await obsWs.refresh(); return true; } catch { return false; } });
+app.on('before-quit', () => obsWs.stop());
+
+// ---------- Asistente IA ----------
+const ai = require('./ai');
+ipcMain.handle('ai:chat', async (_e, req) => { try { return { ok: true, ...(await ai.chat(net, req)) }; } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('ai:models', (_e, req) => ai.models(net, req));
+
 ipcMain.handle('remote:info', async () => {
   const ips = lanIPs();
   const base = `http://${ips[0]}:${PORT}`;
@@ -590,6 +605,8 @@ app.whenReady().then(() => {
   createControl();
   updater.start();
   startServer();
+  // OBS automático: si está activado, se conecta solo y deja la fuente del zócalo lista
+  setTimeout(() => { const w = (readJSON('settings.json', {}).obs || {}).ws; if (w && w.on) obsWs.start(obsCfg(w)); }, 2500);
   // respaldo diario y archivo .icerc abierto con doble clic
   setTimeout(() => { try { share.autoBackup(BACKUPS); } catch (e) { console.error('respaldo', e); } }, 20000);
   setInterval(() => { try { share.autoBackup(BACKUPS); } catch {} }, 3 * 3600 * 1000);

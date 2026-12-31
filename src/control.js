@@ -324,12 +324,16 @@ function applyUiTheme() {
   const pref = (db.settings && db.settings.general && db.settings.general.uiTheme) || 'system';
   const mode = pref === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
   document.documentElement.dataset.ui = mode;
-  try { localStorage.setItem('icerc-ui', mode); } catch { }
+  const acc = (db.settings && db.settings.general && db.settings.general.uiAccent) || 'grafito';
+  document.documentElement.dataset.accent = acc;
+  try { localStorage.setItem('icerc-ui', mode); localStorage.setItem('icerc-acc', acc); } catch { }
   window.api.setUiTheme?.(pref);
 }
 uiMq.addEventListener('change', () => { if ((S().general.uiTheme || 'system') === 'system') applyUiTheme(); });
 // evita el destello oscuro al abrir: usa el último modo conocido hasta cargar la configuración
-try { const m = localStorage.getItem('icerc-ui'); if (m) document.documentElement.dataset.ui = m; } catch { }
+try { const m = localStorage.getItem('icerc-ui'); if (m) document.documentElement.dataset.ui = m; document.documentElement.dataset.accent = localStorage.getItem('icerc-acc') || 'grafito'; } catch { }
+// paletas de la ventana de control (minimalistas)
+const UI_ACCENTS = [['grafito', 'Grafito', '#0a0a0a', '#8a8a8a', '#f2f2f2'], ['bosque', 'Bosque', '#051F20', '#235347', '#8EB69B'], ['oceano', 'Océano', '#021024', '#052659', '#7DA0CA'], ['tierra', 'Tierra', '#291C0E', '#6E473B', '#E1D4C2'], ['vino', 'Atardecer', '#1a1f2e', '#B51A2B', '#FFA586']];
 
 // ---------- Centro ----------
 // tamaño de las miniaturas: se elige con − / + / barra o Ctrl + rueda, y se recuerda
@@ -1249,10 +1253,13 @@ function tabCd(body) {
 // ---------- Temas ----------
 function tabThemes(body) {
   const gens = genBackgrounds();
-  body.innerHTML = `<div class="toolbar"><button id="thNew">＋ Nuevo tema</button><button id="bdNew" class="primary" title="Crear un fondo animado propio (haces de luz, partículas, estrellas, ondas…)">✨ Crear fondo</button></div>
+  body.innerHTML = `<div class="toolbar"><button id="thNew">＋ Nuevo tema</button><button id="bdNew" class="primary" title="Crear un fondo animado propio (haces de luz, partículas, estrellas, ondas…)">✨ Crear fondo</button><button id="bdFree" title="Páginas con fondos en movimiento gratis para iglesias">⬇ Fondos gratis</button></div>
     <div class="muted">Clic para editar. ⭐ = tema por defecto de las canciones.</div><div class="grid-media" id="thGrid"></div>
     ${gens.length ? `<div class="th-sub">✨ Fondos creados <span class="muted">· clic para editar, clic derecho para más</span></div><div class="grid-media" id="bdGrid"></div>` : ''}`;
   $('#bdNew').onclick = () => openBackdropEditor();
+  $('#bdFree').onclick = e => { const go = u => window.api.openExternal(u);
+    ctxMenu(e, [['Life.Church Open · loops gratis (1080p y 4K)', () => go('https://open.life.church/')], ['Church Motion Graphics · fondos gratis', () => go('https://www.churchmotiongraphics.com/')], ['Pixabay · videos de fondo worship', () => go('https://pixabay.com/videos/search/worship%20background/')], ['Pexels · videos abstractos', () => go('https://www.pexels.com/search/videos/abstract%20background/')],
+      '-', ['Después de bajarlos: arrastralos a Medios o tocá Importar', () => { tab = 'media'; document.querySelector('[data-tab=media]')?.click(); }]]); };
   if (gens.length) {
     const gg = $('#bdGrid');
     for (const b of gens) {
@@ -1604,6 +1611,7 @@ const PREF_SECTIONS = [
   ['bible', '📖', 'Biblia', 'Versiones, versículos por diapositiva y cita.'],
   ['stage', '🎤', 'Retorno', 'Lo que ven los músicos y el predicador.'],
   ['obs', '📡', 'OBS', 'Zócalos para la transmisión: letras, versículos, textos e imágenes en OBS con una dirección.'],
+  ['ai', '✨', 'Asistente IA', 'Conectá una IA para armar el culto, buscar canciones y versículos pidiéndolo en tus palabras.'],
   ['phones', '📱', 'Control celular', 'Controlar desde el celular, la tablet o el iPad.'],
   ['keys', '⌨', 'Atajos de teclado', 'Teclas para pasar diapositivas, negro, fondo, etc.'],
   ['data', '💾', 'Datos y respaldos', 'Exportar, importar y respaldos automáticos.'],
@@ -1652,7 +1660,8 @@ async function openSettings(startTab = 'general') {
     const st = S();
     if (stab === 'general') {
       body.innerHTML = card('Apariencia',
-        row('Tema de la app', 'Colores de esta ventana de control. “Igual al sistema” cambia solo cuando la compu pasa a modo claro u oscuro. No cambia lo que se ve en el proyector.', `<span class="seg ui-seg">${[['system', '💻 Igual al sistema'], ['light', '☀ Claro'], ['dark', '🌙 Oscuro']].map(([v, l]) => `<button data-ui="${v}">${l}</button>`).join('')}</span>`)) +
+        row('Tema de la app', 'Colores de esta ventana de control. “Igual al sistema” cambia solo cuando la compu pasa a modo claro u oscuro. No cambia lo que se ve en el proyector.', `<span class="seg ui-seg">${[['system', '💻 Igual al sistema'], ['light', '☀ Claro'], ['dark', '🌙 Oscuro']].map(([v, l]) => `<button data-ui="${v}">${l}</button>`).join('')}</span>`) +
+          row('Colores', 'Paleta de la ventana de control. Lo que está al aire siempre se marca en rojo.', `<span class="acc-pick">${UI_ACCENTS.map(([v, l, a, b, c]) => `<button data-acc="${v}" title="${l}"><i style="background:linear-gradient(135deg,${a} 0 34%,${b} 34% 67%,${c} 67%)"></i><span>${l}</span></button>`).join('')}</span>`)) +
         card('En vivo',
         row('Abrir el proyector solo', 'Al mandar algo al aire, si el proyector está cerrado se abre.', sw('autoOpen')) +
         row('…y también el retorno', 'Solo si hay 3 pantallas (compu, proyector y retorno) y el retorno tiene su propia pantalla asignada. Con 2 pantallas se abre solo con el botón Retorno.', sw('autoOpenStage')) +
@@ -1667,6 +1676,9 @@ async function openSettings(startTab = 'general') {
       const mark = () => segs.forEach(b => b.classList.toggle('on', b.dataset.ui === (st.general.uiTheme || 'system')));
       segs.forEach(b => b.onclick = () => { st.general.uiTheme = b.dataset.ui; save('settings'); applyUiTheme(); mark(); });
       mark();
+      const accs = body.querySelectorAll('.acc-pick button');
+      const markA = () => accs.forEach(b => b.classList.toggle('on', b.dataset.acc === (st.general.uiAccent || 'grafito')));
+      accs.forEach(b => b.onclick = () => { st.general.uiAccent = b.dataset.acc; save('settings'); applyUiTheme(); markA(); }); markA();
     }
     if (stab === 'layout') {
       const P = window.ICERC_LAYOUT;
@@ -1758,8 +1770,15 @@ async function openSettings(startTab = 'general') {
       const r = await window.api.remoteInfo();
       st.obs.show = { ...CP.LOWER_DEFAULT.show, ...(st.obs.show || {}) };
       const showSw = (k, l) => `<label class="chipsw"><input type="checkbox" data-show="${k}"><span>${l}</span></label>`;
-      body.innerHTML = `<div class="pf-split"><div>` + card('Conectar con OBS',
-          `<div class="obs-steps"><div><b>1</b><span>En OBS: <i>Fuentes</i> → <i>＋</i> → <i>Navegador</i>.</span></div><div><b>2</b><span>Pegá esta dirección y poné <i>1920 × 1080</i>.</span></div><div><b>3</b><span>Listo: lo que mandes al aire aparece solo en la transmisión.</span></div></div>` +
+      body.innerHTML = `<div class="pf-split"><div>` + card('OBS automático',
+          `<div class="obs-auto"><span class="obs-dot" id="obsDot"></span><span id="obsMsg">…</span></div>` +
+          row('Conectar solo', 'Al abrir el programa se conecta con OBS, crea la fuente del zócalo si no existe y la refresca. Si OBS se cierra y se vuelve a abrir, se reconecta solo.', '<label class="switch"><input type="checkbox" id="owOn"><i></i></label>') +
+          row('Contraseña de OBS', 'En OBS: <i>Herramientas → Configuración del servidor WebSocket</i> → activá el servidor y tocá <i>Mostrar información de conexión</i>. No viaja en los respaldos.', '<input type="password" id="owPass" placeholder="(si OBS la pide)" style="width:200px">') +
+          row('Escena', 'Dónde se crea la fuente la primera vez. Después podés moverla o copiarla a otras escenas en OBS.', '<select id="owScene"><option value="">La escena que está al aire</option></select>', true) +
+          row('Puerto', '', '<input type="number" id="owPort" style="width:100px">', true) + row('Compu de OBS', 'Dejá 127.0.0.1 si OBS está en esta misma compu.', '<input id="owHost" style="width:160px">', true) +
+          `<div class="row-btns"><button id="owGo" class="primary">Conectar ahora</button><button id="owRef">↻ Refrescar la fuente</button></div>`) +
+        card('Agregar la fuente a mano',
+          `<div class="obs-steps"><div><b>1</b><span>En OBS: <i>Fuentes</i> → <i>＋</i> → <i>Navegador</i>.</span></div><div><b>2</b><span>Pegá esta dirección y poné <i>1920 × 1080</i>.</span></div><div><b>3</b><span>Es lo mismo que hace <i>OBS automático</i>, pero a mano.</span></div></div>` +
           row('Dirección', 'Funciona en esta compu. Si OBS está en otra compu de la misma red, usá la otra dirección.', `<div class="urlbox"><input readonly id="sObsUrl" value="${r.obs}"><button id="sCopy" class="primary">Copiar</button></div>`) +
           (r.ips && r.ips[0] && r.ips[0] !== 'localhost' ? row('Desde otra compu', '', `<div class="urlbox"><input readonly id="sObsLan" value="${r.base}/obs"><button id="sCopy2">Copiar</button></div>`) : '') +
           row('Otras vistas', `<code>?modo=full</code> igual al proyector · <code>?modo=stage</code> el retorno.`, '', true)) +
@@ -1787,6 +1806,39 @@ async function openSettings(startTab = 'general') {
       };
       body.querySelectorAll('[data-show]').forEach(el => { el.checked = st.obs.show[el.dataset.show] !== false; el.onchange = () => { st.obs.show = { ...st.obs.show, [el.dataset.show]: el.checked }; save('settings'); pvO(); push(); }; });
       bindAll(st.obs, () => { pvO(); push(); }); pvO();
+      // OBS automático
+      const ow = st.obs.ws = { on: false, host: '127.0.0.1', port: 4455, password: '', scene: '', ...(st.obs.ws || {}) };
+      $('#owOn').checked = !!ow.on; $('#owPass').value = ow.password; $('#owPort').value = ow.port; $('#owHost').value = ow.host;
+      const sc = $('#owScene'); if (ow.scene) sc.insertAdjacentHTML('beforeend', `<option>${esc(ow.scene)}</option>`); sc.value = ow.scene;
+      const loadScenes = async () => { const list = await window.api.obsScenes(); if (!list.length) return; sc.innerHTML = '<option value="">La escena que está al aire</option>' + list.map(n => `<option>${esc(n)}</option>`).join(''); sc.value = list.includes(ow.scene) ? ow.scene : ''; };
+      const saveOw = () => { ow.password = $('#owPass').value; ow.port = +$('#owPort').value || 4455; ow.host = $('#owHost').value.trim() || '127.0.0.1'; ow.scene = sc.value; save('settings'); };
+      ['#owPass', '#owPort', '#owHost'].forEach(id => $(id).onchange = saveOw); sc.onchange = saveOw;
+      $('#owOn').onchange = async () => { saveOw(); ow.on = $('#owOn').checked; save('settings'); showObs(ow.on ? await window.api.obsStart(ow) : await window.api.obsStop()); };
+      $('#owGo').onclick = async () => { saveOw(); ow.on = true; $('#owOn').checked = true; save('settings'); showObs(await window.api.obsStart(ow)); };
+      $('#owRef').onclick = async () => toast((await window.api.obsRefresh()) ? 'Fuente de OBS refrescada' : 'OBS no está conectado');
+      obsUiHook = st2 => { if (st2.state === 'on') loadScenes(); };
+      showObs(await window.api.obsStatus());
+    }
+    if (stab === 'ai') {
+      const ai = st.ai = { provider: 'gemini', key: '', model: '', ...(st.ai || {}) };
+      const prov = [['gemini', 'Gemini (Google)', 'Tiene uso gratis con límites diarios. Sacá la clave en aistudio.google.com → Get API key.', 'https://aistudio.google.com/apikey'], ['claude', 'Claude (Anthropic)', 'Pago por uso (centavos por pedido). Sacá la clave en console.anthropic.com → API Keys.', 'https://console.anthropic.com/settings/keys']];
+      body.innerHTML = card('Conexión',
+          row('Proveedor', '', `<span class="seg" id="aiProvSeg">${prov.map(([v, l]) => `<button data-p="${v}">${l}</button>`).join('')}</span>`) +
+          `<div class="ai-help" id="aiHelp"></div>` +
+          row('Clave (API key)', 'Se guarda solo en esta compu y no viaja en los respaldos.', '<input type="password" id="aiKey" placeholder="Pegá la clave acá" style="width:260px">') +
+          row('Modelo', 'Dejalo vacío para usar el recomendado.', '<span class="urlbox"><input id="aiModel" placeholder="(recomendado)" style="width:200px" list="aiModels"><datalist id="aiModels"></datalist><button id="aiList">Ver modelos</button></span>') +
+          `<div class="row-btns"><button class="primary" id="aiTest">Probar conexión</button><span class="muted" id="aiTestR"></span></div>`) +
+        card('Qué puede hacer', `<ul class="ai-can"><li>Armar el culto con secciones, canciones, pasajes, textos y contadores.</li><li>Buscar canciones de la biblioteca por título o por una frase de la letra.</li><li>Agregar o mostrar al aire un versículo (sale siempre de la Biblia cargada, nunca de memoria).</li><li>Crear canciones con la letra que le pegues, ya separada en Verso, Coro y Puente.</li><li>Crear anuncios y mandar mensajes al retorno.</li></ul><div class="muted">Se abre con el botón ✨ Asistente de arriba.</div>`);
+      const help = () => { const p = prov.find(x => x[0] === ai.provider); $('#aiHelp').innerHTML = `${esc(p[2])} <a href="#" id="aiGet">Abrir la página para sacar la clave ↗</a>`; $('#aiGet').onclick = e => { e.preventDefault(); window.api.openExternal ? window.api.openExternal(p[3]) : window.open(p[3]); }; };
+      const segs = body.querySelectorAll('#aiProvSeg button');
+      const mark = () => { segs.forEach(b => b.classList.toggle('on', b.dataset.p === ai.provider)); help(); };
+      segs.forEach(b => b.onclick = () => { if (ai.provider !== b.dataset.p) { ai.provider = b.dataset.p; ai.model = ''; $('#aiModel').value = ''; save('settings'); } mark(); });
+      $('#aiKey').value = ai.key; $('#aiModel').value = ai.model;
+      $('#aiKey').onchange = () => { ai.key = $('#aiKey').value.trim(); save('settings'); };
+      $('#aiModel').onchange = () => { ai.model = $('#aiModel').value.trim(); save('settings'); };
+      $('#aiList').onclick = async () => { const l = await window.api.aiModels({ provider: ai.provider, key: ai.key }); $('#aiModels').innerHTML = l.map(m => `<option value="${esc(m)}">`).join(''); toast(l.length ? l.length + ' modelos: elegí uno en la casilla' : 'No se pudo traer la lista (revisá la clave)'); $('#aiModel').focus(); };
+      $('#aiTest').onclick = async () => { $('#aiTestR').textContent = 'Probando…'; const r = await window.api.aiChat({ provider: ai.provider, key: ai.key, model: ai.model, system: 'Respondé solo: OK', messages: [{ role: 'user', text: 'Decí OK' }], tools: [] }); $('#aiTestR').textContent = r.ok ? '✓ Conectado' : '✗ ' + r.error; };
+      mark();
     }
     if (stab === 'phones') {
       const r = await window.api.remoteInfo();
@@ -1999,6 +2051,7 @@ function viewMenu(e) {
     ...items, '-',
     ...Object.entries(P.presets).map(([k, p]) => ['▦ ' + p.name, () => { P.use(k); toast('Distribución aplicada'); }]), '-',
     ...[['system', '💻 Igual al sistema'], ['light', '☀ Claro'], ['dark', '🌙 Oscuro']].map(([v, l]) => [((S().general.uiTheme || 'system') === v ? '●  ' : '○  ') + 'Apariencia: ' + l, () => { S().general.uiTheme = v; save('settings'); applyUiTheme(); }]), '-',
+    ...UI_ACCENTS.map(([v, l]) => [((S().general.uiAccent || 'grafito') === v ? '●  ' : '○  ') + 'Colores: ' + l, () => { S().general.uiAccent = v; save('settings'); applyUiTheme(); }]), '-',
     ['↺ Mostrar todo y restablecer', () => { P.reset(); toast('Distribución restablecida'); }],
     ['⚙ Más opciones de distribución…', () => openSettings('layout')]
   ]);
@@ -2031,6 +2084,15 @@ $('#tStart').onclick = () => { const t = live.timer; const ms = t.remaining != n
 $('#tPause').onclick = () => { const t = live.timer; if (!t.running) return; t.remaining = t.end - Date.now(); t.running = false; timerUpdate(); };
 $('#tReset').onclick = () => { live.timer = { running: false, end: 0, remaining: null }; timerUpdate(); };
 
+// estado de la conexión con OBS (punto en Configuración → OBS y aviso cuando cambia)
+let obsUiHook = null, obsLast = '';
+function showObs(st) {
+  if (!st) return;
+  const d = document.getElementById('obsDot'), m = document.getElementById('obsMsg');
+  if (d) d.dataset.s = st.state; if (m) m.textContent = st.msg;
+  if (obsUiHook && document.getElementById('obsDot')) obsUiHook(st);
+}
+window.api.onObsStatus?.(st => { showObs(st); if (st.state !== obsLast && (st.state === 'on' || st.state === 'error')) toast('OBS: ' + st.msg); obsLast = st.state; });
 async function toggleOutput(kind) {
   if (kind === 'studio') { openSettings('obs'); return; } // el estudio se reemplazó por la dirección para OBS
   const s = outStatusCache[kind] ? await window.api.closeOutput(kind) : await window.api.openOutput(kind, kind === 'main' ? S().screens.main : kind === 'stage' ? S().screens.stage : null);

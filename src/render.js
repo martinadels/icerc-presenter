@@ -544,6 +544,7 @@
   // =====================================================================
   const BD = (() => {
     const TAU = Math.PI * 2;
+    let grainTex = null;
     const BLENDS = { normal: 'source-over', screen: 'screen', add: 'lighter', multiply: 'multiply', overlay: 'overlay', soft: 'soft-light', color: 'color-dodge' };
     const BLEND_NAMES = [['normal', 'Normal'], ['screen', 'Aclarar'], ['add', 'Sumar luz'], ['overlay', 'Superponer'], ['soft', 'Luz suave'], ['multiply', 'Multiplicar'], ['color', 'Sobreexponer']];
     const rnd = seed => { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -653,6 +654,53 @@
           const tw = Math.max(1, c.measureText(txt).width);
           for (let r = 0; r < L.rows; r++) { const y = H * (r + .5) / L.rows, dir = r % 2 ? 1 : -1, off = ((t * L.scroll * W / 900 * dir) % tw + tw) % tw;
             c.fillStyle = hex(pick(L, r), 1); for (let x = -tw + off; x < W + tw; x += tw) c.fillText(txt, x, y); } }, text: true },
+      spot: { n: 'Luces de escenario', ic: '🎭', p: [P('count', 'Cantidad', 1, 12, 5), P('width', 'Apertura', 5, 100, 35), P('swing', 'Movimiento', 0, 100, 45), P('length', 'Largo', 20, 140, 110)],
+        draw(c, L, t, W, H, ctx) { const n = L.count | 0, R = rnd(L.seed + 21), len = H * L.length / 100, top = H * (L.y - 50) / 100 - H * .05;
+          for (let i = 0; i < n; i++) { const ph = R() * TAU, sp = .25 + R() * .35, x0 = W * (n === 1 ? L.x / 100 : .08 + .84 * i / (n - 1));
+            const a = Math.sin(t * sp + ph) * L.swing / 100 * .7 + (n > 1 ? (i / (n - 1) - .5) * -.25 : 0), hw = L.width / 100 * .22 + .02;
+            const k = L.react ? .55 + .45 * beat(ctx.time + i * .11, ctx.bpm) : .75 + .25 * Math.sin(t * 1.1 + ph);
+            c.save(); c.translate(x0, top); c.rotate(a);
+            const g = c.createLinearGradient(0, 0, 0, len); const col = pick(L, i); g.addColorStop(0, hex(L.c3 || '#ffffff', .95 * k)); g.addColorStop(.08, hex(col, .7 * k)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.beginPath(); c.moveTo(-W * .006, 0); c.lineTo(W * .006, 0); c.lineTo(Math.tan(hw) * len, len); c.lineTo(-Math.tan(hw) * len, len); c.closePath(); c.fill();
+            const hg = c.createRadialGradient(0, 0, 0, 0, 0, W * .05); hg.addColorStop(0, hex(L.c3 || '#ffffff', k)); hg.addColorStop(1, hex(col, 0)); c.fillStyle = hg; c.fillRect(-W * .05, -W * .05, W * .1, W * .1);
+            c.restore(); } }, place: true, react: true },
+      cross: { n: 'Cruz de luz', ic: '✝️', p: [P('size', 'Tamaño', 10, 100, 55), P('thick', 'Grosor', 1, 40, 6), P('glow', 'Resplandor', 0, 100, 70), P('pulse', 'Respiración', 0, 100, 25)],
+        draw(c, L, t, W, H) { const cx = W * L.x / 100, cy = H * L.y / 100, h = H * L.size / 100, w = h * .62, th = Math.max(2, L.thick * H / 600), k = 1 + L.pulse / 100 * .12 * Math.sin(t * .9);
+          const gl = c.createRadialGradient(cx, cy - h * .12, 0, cx, cy - h * .12, h * .9 * k); gl.addColorStop(0, hex(L.c2, .55 * L.glow / 100)); gl.addColorStop(1, hex(L.c2, 0)); c.fillStyle = gl; c.fillRect(0, 0, W, H);
+          c.shadowColor = hex(L.c2, 1); c.shadowBlur = th * 6 * L.glow / 100; c.fillStyle = hex(L.c1, .95);
+          c.fillRect(cx - th / 2, cy - h / 2, th, h); c.fillRect(cx - w / 2, cy - h * .22 - th / 2, w, th); c.shadowBlur = 0; }, place: true },
+      leak: { n: 'Destello de color', ic: '🌅', p: [P('count', 'Cantidad', 1, 6, 3), P('size', 'Tamaño', 20, 150, 90), P('drift', 'Movimiento', 0, 100, 40)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed + 31);
+          for (let i = 0; i < L.count; i++) { const side = R(), ph = R() * TAU, sp = .05 + R() * .1, rr = Math.max(W, H) * L.size / 100 * (.4 + R() * .4);
+            const x = (side < .5 ? -.1 : 1.1) * W + Math.sin(t * sp + ph) * W * L.drift / 300, y = H * (.2 + R() * .6) + Math.cos(t * sp * 1.3 + ph) * H * L.drift / 300;
+            const g = c.createRadialGradient(x, y, 0, x, y, rr); const col = pick(L, i); g.addColorStop(0, hex(col, .85)); g.addColorStop(.35, hex(col, .4)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.fillRect(0, 0, W, H); } } },
+      flare: { n: 'Destello de lente', ic: '💫', p: [P('size', 'Tamaño', 5, 100, 40), P('rings', 'Reflejos', 0, 10, 5), P('drift', 'Movimiento', 0, 100, 30)],
+        draw(c, L, t, W, H) { const cx = W * (L.x / 100 + Math.sin(t * .15) * L.drift / 400), cy = H * (L.y / 100 + Math.cos(t * .12) * L.drift / 500), r = Math.max(W, H) * L.size / 100 * .25;
+          let g = c.createRadialGradient(cx, cy, 0, cx, cy, r * 2.2); g.addColorStop(0, hex(L.c3 || '#ffffff', 1)); g.addColorStop(.12, hex(L.c1, .7)); g.addColorStop(1, hex(L.c1, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+          g = c.createLinearGradient(0, cy, W, cy); g.addColorStop(0, hex(L.c2, 0)); g.addColorStop(cx / W, hex(L.c2, .5)); g.addColorStop(1, hex(L.c2, 0)); c.fillStyle = g; c.fillRect(0, cy - r * .03, W, r * .06);
+          const vx = W / 2 - cx, vy = H / 2 - cy;
+          for (let i = 1; i <= L.rings; i++) { const k = i / L.rings * 2, x = cx + vx * k, y = cy + vy * k, rr = r * (.15 + ((i * 37) % 10) / 18); const col = pick(L, i);
+            const rg = c.createRadialGradient(x, y, rr * .6, x, y, rr); rg.addColorStop(0, hex(col, .06)); rg.addColorStop(.9, hex(col, .22)); rg.addColorStop(1, hex(col, 0)); c.fillStyle = rg; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill(); } }, place: true },
+      mesh: { n: 'Degradado suave', ic: '🎨', p: [P('flow', 'Movimiento', 0, 100, 35), P('soft', 'Suavidad', 30, 100, 80)],
+        draw(c, L, t, W, H) { const pts = [[0, 0], [1, 0], [1, 1], [0, 1]], cs = [L.c1, L.c2, L.c3 || L.c1, L.c2], f = L.flow / 100, D = Math.hypot(W, H) * L.soft / 100;
+          pts.forEach(([px, py], i) => { const x = W * (px + Math.sin(t * .17 + i * 1.9) * .35 * f + (px ? -.1 : .1)), y = H * (py + Math.cos(t * .13 + i * 2.3) * .35 * f + (py ? -.1 : .1));
+            const g = c.createRadialGradient(x, y, 0, x, y, D); g.addColorStop(0, hex(cs[i], 1)); g.addColorStop(1, hex(cs[i], 0)); c.fillStyle = g; c.fillRect(0, 0, W, H); }); } },
+      smoke: { n: 'Humo', ic: '💨', p: [P('density', 'Densidad', 5, 80, 30), P('size', 'Tamaño', 10, 100, 45), P('rise', 'Subida', 0, 100, 30)],
+        draw(c, L, t, W, H) { const R = rnd(L.seed + 41);
+          for (let i = 0; i < L.density; i++) { const x0 = R(), life = (R() + t * (.01 + R() * .03) * L.rise / 30) % 1, ph = R() * TAU;
+            const x = W * x0 + Math.sin(t * .2 + ph) * W * .06, y = H * (1.1 - life * 1.2), rr = Math.max(W, H) * L.size / 100 * (.12 + life * .35);
+            const a = Math.sin(life * Math.PI) * .35, col = pick(L, i); const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, hex(col, a)); g.addColorStop(1, hex(col, 0));
+            c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); } } },
+      sweep: { n: 'Barras LED', ic: '📶', p: [P('count', 'Cantidad', 1, 30, 8), P('thick', 'Grosor', 1, 100, 20), P('soft', 'Suavidad', 0, 100, 70), P('dir', 'Dirección (0 horizontal · 1 vertical)', 0, 1, 0)],
+        draw(c, L, t, W, H, ctx) { const n = L.count | 0, vert = (L.dir | 0) === 1, S = vert ? W : H, T2 = vert ? H : W;
+          for (let i = 0; i < n; i++) { const pos = (((i / n) + t * .04) % 1) * S * 1.2 - S * .1, w = Math.max(1, L.thick / 100 * S / n), k = L.react ? .4 + .6 * beat(ctx.time + i * .07, ctx.bpm) : .5 + .5 * Math.sin(t * 1.3 + i);
+            const g = vert ? c.createLinearGradient(pos - w, 0, pos + w, 0) : c.createLinearGradient(0, pos - w, 0, pos + w), col = pick(L, i), sf = Math.min(.49, (1 - L.soft / 100) * .5);
+            g.addColorStop(0, hex(col, 0)); g.addColorStop(.5 - sf, hex(col, k)); g.addColorStop(.5 + sf, hex(col, k)); g.addColorStop(1, hex(col, 0)); c.fillStyle = g;
+            vert ? c.fillRect(pos - w, 0, w * 2, T2) : c.fillRect(0, pos - w, T2, w * 2); } }, react: true },
+      grain: { n: 'Grano de película', ic: '🎞️', p: [P('amount', 'Intensidad', 0, 100, 25)],
+        draw(c, L, t, W, H) { if (!grainTex) { grainTex = document.createElement('canvas'); grainTex.width = grainTex.height = 256; const g = grainTex.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
+          c.globalAlpha *= L.amount / 100 * .6; const ox = (Math.floor(t * 24) * 73) % 256, oy = (Math.floor(t * 24) * 151) % 256; c.translate(-ox, -oy); c.fillStyle = c.createPattern(grainTex, 'repeat'); c.fillRect(0, 0, W + 256, H + 256); } },
       vignette: { n: 'Viñeta', ic: '⚫', p: [P('amount', 'Intensidad', 0, 100, 60), P('size', 'Centro libre', 0, 100, 45)],
         draw(c, L, t, W, H) { const r = Math.hypot(W, H) / 2; const g = c.createRadialGradient(W / 2, H / 2, r * L.size / 100 * .9, W / 2, H / 2, r);
           g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hex(L.c1 || '#000000', L.amount / 100)); c.fillStyle = g; c.fillRect(0, 0, W, H); } },
@@ -661,7 +709,7 @@
 
     function layer(type, over = {}) {
       const T = TYPES[type]; const L = { id: Math.random().toString(36).slice(2, 9), type, on: true, blend: type === 'vignette' ? 'normal' : 'screen', c1: '#3b82f6', c2: '#8b5cf6', c3: '#ffffff', seed: Math.floor(Math.random() * 9999) + 1 };
-      [...COMMON, ...T.p].forEach(p => L[p.k] = p.v); if (T.text) L.text = 'SANTO'; if (type === 'ring' || type === 'tubes') L.react = true; if (type === 'vignette') L.c1 = '#000000';
+      [...COMMON, ...T.p].forEach(p => L[p.k] = p.v); if (T.text) L.text = 'SANTO'; if (type === 'ring' || type === 'tubes') L.react = true; if (type === 'vignette') L.c1 = '#000000'; if (type === 'grain') L.blend = 'overlay';
       return Object.assign(L, over);
     }
     // Plantillas por categoría (como punto de partida)
@@ -687,6 +735,29 @@
       PR('Ecualizador', 'Sonido', '#05010f', [['tubes', { c1: '#a855f7', c2: '#3b82f6', c3: '#ec4899', count: 32, width: 55, flicker: 60, react: true }], ['glow', { c1: '#6d28d9', c2: '#05010f', size: 70, y: 100, opacity: 55 }], ['vignette', { amount: 50 }]]),
       PR('Santo', 'Palabras', '#05060a', [['gradient', { c1: '#05060a', c2: '#1e1b4b', c3: '#05060a', angle: 90, blend: 'normal' }], ['words', { c1: '#ffffff', c2: '#c7d2fe', text: 'SANTO', size: 26, rows: 3, scroll: 20, opacity: 9, blend: 'screen' }], ['glow', { c1: '#6366f1', c2: '#05060a', size: 60, opacity: 50 }], ['vignette', { amount: 70 }]]),
       PR('Aleluya', 'Palabras', '#0a0603', [['blobs', { c1: '#b45309', c2: '#7c2d12', count: 4, size: 70, opacity: 60 }], ['words', { c1: '#fde68a', c2: '#ffffff', text: 'ALELUYA', size: 18, rows: 4, scroll: 25, opacity: 10 }], ['vignette', { amount: 65 }]]),
+      // --- estilo worship moderno (escenarios grandes, minimalismo, cálidos) ---
+      PR('Escenario azul', 'Escenario', '#01030a', [['haze', { c1: '#1e3a8a', c2: '#0f172a', density: 8, size: 80, opacity: 60 }], ['spot', { c1: '#3b82f6', c2: '#60a5fa', c3: '#e0f2fe', count: 6, width: 22, swing: 35, length: 120, y: 50, opacity: 85, blend: 'add' }], ['particles', { c1: '#bfdbfe', c2: '#ffffff', count: 70, size: 8, soft: 30, dir: 2, opacity: 50 }], ['vignette', { amount: 70 }]]),
+      PR('Escenario ámbar', 'Escenario', '#070301', [['haze', { c1: '#78350f', c2: '#1c0a00', density: 8, size: 80, opacity: 60 }], ['spot', { c1: '#f59e0b', c2: '#fbbf24', c3: '#fff7ed', count: 5, width: 28, swing: 25, length: 115, opacity: 85, blend: 'add' }], ['grain', { amount: 18 }], ['vignette', { amount: 70 }]]),
+      PR('Escenario al ritmo', 'Escenario', '#020005', [['haze', { c1: '#312e81', c2: '#0c0a1d', density: 7, size: 80, opacity: 55 }], ['spot', { c1: '#818cf8', c2: '#f0abfc', c3: '#ffffff', count: 8, width: 18, swing: 60, length: 125, react: true, opacity: 90, blend: 'add' }], ['sweep', { c1: '#a5b4fc', c2: '#f0abfc', count: 6, thick: 10, soft: 80, dir: 1, react: true, opacity: 25 }], ['vignette', { amount: 65 }]], { bpm: 120 }),
+      PR('Contraluz', 'Escenario', '#000000', [['glow', { c1: '#ffffff', c2: '#475569', c3: '#ffffff', size: 75, y: 105, pulse: 15 }], ['spot', { c1: '#e2e8f0', c2: '#cbd5e1', c3: '#ffffff', count: 4, width: 14, swing: 15, length: 130, y: 100, opacity: 45, blend: 'add' }], ['haze', { c1: '#334155', c2: '#0f172a', density: 6, opacity: 50 }], ['grain', { amount: 20 }]]),
+      PR('Humo violeta', 'Escenario', '#06020c', [['smoke', { c1: '#7e22ce', c2: '#4338ca', c3: '#c026d3', density: 40, size: 55, rise: 25, opacity: 85 }], ['spot', { c1: '#c084fc', c2: '#e9d5ff', count: 3, width: 30, swing: 30, opacity: 55, blend: 'add' }], ['vignette', { amount: 70 }]]),
+      PR('Barras de LED', 'Escenario', '#000000', [['sweep', { c1: '#ffffff', c2: '#93c5fd', count: 10, thick: 12, soft: 60, react: true, opacity: 70 }], ['haze', { c1: '#1e293b', c2: '#020617', opacity: 60 }], ['vignette', { amount: 75 }]], { bpm: 96 }),
+      PR('Minimal negro', 'Minimal', '#050505', [['mesh', { c1: '#050505', c2: '#1f1f1f', c3: '#0a0a0a', flow: 25, soft: 85, blend: 'normal' }], ['grain', { amount: 22 }], ['vignette', { amount: 55 }]]),
+      PR('Minimal arena', 'Minimal', '#1d140b', [['mesh', { c1: '#291C0E', c2: '#6E473B', c3: '#A78D78', flow: 30, soft: 85, blend: 'normal' }], ['grain', { amount: 20 }], ['vignette', { amount: 45 }]]),
+      PR('Minimal bosque', 'Minimal', '#051F20', [['mesh', { c1: '#051F20', c2: '#235347', c3: '#8EB69B', flow: 30, soft: 80, blend: 'normal' }], ['grain', { amount: 18 }], ['vignette', { amount: 50 }]]),
+      PR('Minimal océano', 'Minimal', '#021024', [['mesh', { c1: '#021024', c2: '#052659', c3: '#7DA0CA', flow: 30, soft: 80, blend: 'normal' }], ['grain', { amount: 18 }], ['vignette', { amount: 50 }]]),
+      PR('Minimal atardecer', 'Minimal', '#1a1f2e', [['mesh', { c1: '#242F49', c2: '#B51A2B', c3: '#FFA586', flow: 30, soft: 80, blend: 'normal' }], ['grain', { amount: 18 }], ['vignette', { amount: 50 }]]),
+      PR('Pastel', 'Minimal', '#f3e8ff', [['mesh', { c1: '#fbcfe8', c2: '#c7d2fe', c3: '#bae6fd', flow: 35, soft: 80, blend: 'normal' }], ['grain', { amount: 12 }]]),
+      PR('Cruz al amanecer', 'Cruz', '#0a0503', [['gradient', { c1: '#0a0503', c2: '#7c2d12', c3: '#f59e0b', angle: 90, drift: 15, blend: 'normal' }], ['rays', { c1: '#fde68a', c2: '#f59e0b', count: 30, width: 30, spin: 4, y: 45, opacity: 35 }], ['cross', { c1: '#1a0a02', c2: '#fbbf24', size: 55, thick: 7, glow: 60, y: 52, blend: 'normal' }], ['grain', { amount: 15 }]]),
+      PR('Cruz de luz', 'Cruz', '#020308', [['haze', { c1: '#1e3a8a', c2: '#0f172a', opacity: 55 }], ['cross', { c1: '#ffffff', c2: '#60a5fa', size: 60, thick: 5, glow: 90, pulse: 30 }], ['particles', { c1: '#bfdbfe', c2: '#ffffff', count: 80, size: 8, dir: 0, opacity: 55 }], ['vignette', { amount: 70 }]]),
+      PR('Cruz dorada', 'Cruz', '#050302', [['glow', { c1: '#b45309', c2: '#1c0a00', size: 70, opacity: 70 }], ['cross', { c1: '#fde68a', c2: '#f59e0b', size: 50, thick: 6, glow: 85, pulse: 20 }], ['particles', { c1: '#fcd34d', c2: '#ffffff', count: 120, size: 7, dir: 3, opacity: 60 }], ['vignette', { amount: 70 }]]),
+      PR('Destellos cálidos', 'Cálido', '#0b0503', [['leak', { c1: '#f97316', c2: '#facc15', c3: '#ef4444', count: 3, size: 100, drift: 45, blend: 'screen', opacity: 75 }], ['particles', { c1: '#fde68a', c2: '#ffffff', count: 50, size: 70, soft: 90, dir: 2, opacity: 35 }], ['grain', { amount: 20 }], ['vignette', { amount: 55 }]]),
+      PR('Sol de la mañana', 'Cálido', '#140a03', [['gradient', { c1: '#1c0d04', c2: '#9a3412', c3: '#fdba74', angle: 75, drift: 20, blend: 'normal' }], ['flare', { c1: '#fed7aa', c2: '#fb923c', c3: '#ffffff', size: 45, rings: 6, x: 25, y: 25, opacity: 85 }], ['grain', { amount: 15 }]]),
+      PR('Luz de velas', 'Cálido', '#050201', [['particles', { c1: '#f59e0b', c2: '#fb923c', c3: '#fde68a', count: 35, size: 100, soft: 95, dir: 3, opacity: 70 }], ['glow', { c1: '#9a3412', c2: '#050201', size: 90, y: 90, opacity: 60 }], ['vignette', { amount: 75 }]]),
+      PR('Cielo celeste', 'Cielo', '#0c4a6e', [['mesh', { c1: '#0369a1', c2: '#7dd3fc', c3: '#e0f2fe', flow: 25, soft: 85, blend: 'normal' }], ['haze', { c1: '#ffffff', c2: '#e0f2fe', density: 7, size: 70, opacity: 35 }], ['flare', { c1: '#ffffff', c2: '#bae6fd', size: 35, rings: 4, x: 80, y: 15, opacity: 70 }]]),
+      PR('Nubes de noche', 'Cielo', '#020617', [['smoke', { c1: '#1e293b', c2: '#334155', c3: '#0f172a', density: 45, size: 70, rise: 8, opacity: 80 }], ['stars', { c1: '#ffffff', c2: '#bfdbfe', count: 300, depth: 0, twinkle: 70, opacity: 70 }], ['glow', { c1: '#e2e8f0', c2: '#020617', size: 25, x: 75, y: 20, opacity: 60 }]]),
+      PR('Gloria', 'Palabras', '#030303', [['mesh', { c1: '#030303', c2: '#1f2937', c3: '#030303', flow: 20, blend: 'normal' }], ['words', { c1: '#ffffff', c2: '#e5e7eb', text: 'GLORIA', size: 30, rows: 2, scroll: 12, opacity: 7 }], ['grain', { amount: 20 }], ['vignette', { amount: 60 }]]),
+      PR('Digno', 'Palabras', '#04060f', [['spot', { c1: '#60a5fa', c2: '#93c5fd', count: 4, width: 25, swing: 25, opacity: 50, blend: 'add' }], ['words', { c1: '#ffffff', c2: '#bfdbfe', text: 'DIGNO ES EL CORDERO', size: 16, rows: 4, scroll: 18, opacity: 8 }], ['vignette', { amount: 70 }]]),
     ];
     const CATS = ['Todas', ...[...new Set(PRESETS.map(p => p.cat))]];
 

@@ -26,7 +26,7 @@ app.whenReady().then(async () => {
   ok('OBS: imagen a pantalla completa', await O(`document.querySelector('.l-media').classList.contains('full')`));
   await C(`db.settings.obs.show={...db.settings.obs.show, song:false}; db.settings.obs.media='pip'; save('settings'); goLive({type:'song',id:'demo1'},1,-1)`); await wait(1500);
   ok('OBS: letras apagadas no se muestran', await O(`!document.querySelector('.l-band').classList.contains('show')`));
-  await C(`db.settings.obs.show.song=true; db.settings.obs.style='card'; save('settings'); goLive({type:'bible',bookNum:43,bookName:'Juan',book:42,chapter:2,from:15,to:15},0,-1)`); await wait(1500);
+  await C(`db.settings.obs.show.song=true; db.settings.obs.style='card'; save('settings'); ICERC_AI.bibleRef('Juan 3:16').then(r=>goLive(r.item,0,-1))`); await wait(1500);
   ok('OBS: versículo con cita', await O(`document.querySelector('.l-band').classList.contains('show') && document.querySelector('.l-ref').textContent.length>0`), await O(`document.querySelector('.l-ref').textContent`));
   await C(`openSettings('obs')`); await wait(1800); fs.writeFileSync('/tmp/cf/set_bible.jpg', (await w.webContents.capturePage()).toJPEG(85)); await C(`closeModal()`);
   await C(`db.settings.obs.style='band-bg'; save('settings'); openSettings('obs')`); await wait(1500);
