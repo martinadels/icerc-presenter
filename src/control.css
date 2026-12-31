@@ -848,3 +848,15 @@ header#hdr .msggroup button:hover { background: var(--panel2); color: var(--txt)
 .ai-help { font-size: 12px; color: var(--dim); padding: 4px 0 10px; }
 .ai-help a { color: var(--txt); }
 .ai-can { margin: 0 0 8px 18px; padding: 0; line-height: 1.7; }
+/* Configuración: todo lo que va dentro de una tarjeta respeta los márgenes */
+.pf-card { background: var(--panel) !important; }
+.pf-card > :not(h4):not(.pf-row) { margin-left: 16px; margin-right: 16px; box-sizing: border-box; max-width: calc(100% - 32px); }
+.pf-card > .obs-auto { margin-top: 2px; }
+.pf-card > .row-btns { padding: 8px 0 12px; flex-wrap: wrap; }
+.pf-card > .chips { margin-top: 4px; margin-bottom: 12px; }
+.pf-row > .pf-l { flex: 1 1 220px; min-width: 0; }
+.pf-row > .pf-c { flex: 0 1 auto; min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.pf-c select, .pf-c input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) { max-width: 100%; }
+.urlbox { display: flex; gap: 6px; min-width: 0; max-width: 100%; }
+.urlbox input { min-width: 0; flex: 1 1 200px; }
+.seg { flex-wrap: wrap; }

@@ -32,6 +32,7 @@ let tab = 'songs';
 let selected = null, selFromSet = -1;
 let liveItem = null, liveIdx = -1, liveFromSet = -1, liveSlides = [], liveStart = Date.now();
 let curSet = null;
+let obsTestUntil = 0; // prueba del zócalo en OBS (Configuración → OBS)
 let bibles = [];
 const bibleCache = {};
 const bnav = { book: 0, chapter: 0, verse: -1 };
@@ -240,7 +241,7 @@ function buildOut(n) {
   const mc = live.content?.kind === 'text' && live.content.ref && S().bible.showRef === false ? { ...live.content, ref: '' } : live.content;
   const main = { theme, bgOverride: ownBgFixed(liveItem) ? itemBg(liveItem) : (live.bgOverride || itemBg(liveItem)), content: mc, black: live.black, logo: live.logo, logoUrl: S().main.logoUrl, hideText: live.hideText, trans: +(S().main.trans ?? 300), transType: S().main.transType || 'fade', ann: t === 'announcement' ? annInfo(liveItem) : null, itemType: t, title: liveItem ? itemTitle(liveItem) : '', layout: lay || 'full' };
   const stage = { content: live.content, black: live.black, logo: live.logo, next: n ? { label: n.label, text: n.text || '' } : null, timer: live.timer, stageMsg: live.stageMsg };
-  return { main, stage, stageCfg: S().stage, lowerCfg: S().obs, fonts: S().fonts };
+  return { main, stage, stageCfg: S().stage, lowerCfg: S().obs, fonts: S().fonts, obsTest: obsTestUntil > Date.now() ? { text: 'Prueba de ICERC Presenter\nSi ves esto, OBS está conectado', theme: main.theme, bg: main.bgOverride } : null };
 }
 let lastOut = null;
 async function push() {
@@ -1776,7 +1777,7 @@ async function openSettings(startTab = 'general') {
           row('Contraseña de OBS', 'En OBS: <i>Herramientas → Configuración del servidor WebSocket</i> → activá el servidor y tocá <i>Mostrar información de conexión</i>. No viaja en los respaldos.', '<input type="password" id="owPass" placeholder="(si OBS la pide)" style="width:200px">') +
           row('Escena', 'Dónde se crea la fuente la primera vez. Después podés moverla o copiarla a otras escenas en OBS.', '<select id="owScene"><option value="">La escena que está al aire</option></select>', true) +
           row('Puerto', '', '<input type="number" id="owPort" style="width:100px">', true) + row('Compu de OBS', 'Dejá 127.0.0.1 si OBS está en esta misma compu.', '<input id="owHost" style="width:160px">', true) +
-          `<div class="row-btns"><button id="owGo" class="primary">Conectar ahora</button><button id="owRef">↻ Refrescar la fuente</button></div>`) +
+          `<div class="row-btns"><button id="owGo" class="primary">Conectar ahora</button><button id="owRef">↻ Refrescar la fuente</button><button id="owTest">▶ Probar en OBS</button></div>`) +
         card('Agregar la fuente a mano',
           `<div class="obs-steps"><div><b>1</b><span>En OBS: <i>Fuentes</i> → <i>＋</i> → <i>Navegador</i>.</span></div><div><b>2</b><span>Pegá esta dirección y poné <i>1920 × 1080</i>.</span></div><div><b>3</b><span>Es lo mismo que hace <i>OBS automático</i>, pero a mano.</span></div></div>` +
           row('Dirección', 'Funciona en esta compu. Si OBS está en otra compu de la misma red, usá la otra dirección.', `<div class="urlbox"><input readonly id="sObsUrl" value="${r.obs}"><button id="sCopy" class="primary">Copiar</button></div>`) +
@@ -1815,6 +1816,7 @@ async function openSettings(startTab = 'general') {
       ['#owPass', '#owPort', '#owHost'].forEach(id => $(id).onchange = saveOw); sc.onchange = saveOw;
       $('#owOn').onchange = async () => { saveOw(); ow.on = $('#owOn').checked; save('settings'); showObs(ow.on ? await window.api.obsStart(ow) : await window.api.obsStop()); };
       $('#owGo').onclick = async () => { saveOw(); ow.on = true; $('#owOn').checked = true; save('settings'); showObs(await window.api.obsStart(ow)); };
+      $('#owTest').onclick = () => obsTest();
       $('#owRef').onclick = async () => toast((await window.api.obsRefresh()) ? 'Fuente de OBS refrescada' : 'OBS no está conectado');
       obsUiHook = st2 => { if (st2.state === 'on') loadScenes(); };
       showObs(await window.api.obsStatus());
@@ -2086,6 +2088,7 @@ $('#tReset').onclick = () => { live.timer = { running: false, end: 0, remaining:
 
 // estado de la conexión con OBS (punto en Configuración → OBS y aviso cuando cambia)
 let obsUiHook = null, obsLast = '';
+function obsTest(secs = 8) { obsTestUntil = Date.now() + secs * 1000; push(); setTimeout(push, secs * 1000 + 100); toast('Prueba enviada a OBS por ' + secs + ' segundos'); }
 function showObs(st) {
   if (!st) return;
   const d = document.getElementById('obsDot'), m = document.getElementById('obsMsg');

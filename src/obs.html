@@ -22,7 +22,20 @@
     return (u.includes('/fonts/') ? '/fonts/' : '/media/') + encodeURIComponent(name);
   };
   let last = {};
+  // aviso visible solo durante la prueba (botón “Probar en OBS”) o con ?diagnostico
+  let lastErr = '', wsOk = false;
+  function diag(show) {
+    let d = document.getElementById('diag');
+    if (!show) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.id = 'diag'; d.style.cssText = 'position:absolute;left:2%;top:3%;padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font:600 22px system-ui,sans-serif;z-index:9;white-space:pre-line'; document.body.appendChild(d); }
+    const v = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    d.textContent = (wsOk ? '● Conectado con ICERC Presenter' : '○ Sin conexión con el programa') + '\nNavegador de OBS: Chrome ' + v + (lastErr ? '\nError: ' + lastErr : '');
+  }
   function draw() {
+    try { draw2(); lastErr = ''; } catch (e) { lastErr = e.message; console.error(e); }
+    diag(!!last.obsTest || q.has('diagnostico'));
+  }
+  function draw2() {
     CP.ensureFonts(last.fonts, mapUrl);
     const root = document.getElementById('root');
     if (modo === 'full') CP.renderMain(root, last.main, { mapUrl, muted: true });
@@ -30,16 +43,20 @@
     else {
       const cfg = { ...(last.lowerCfg || {}) };
       if (q.get('estilo')) cfg.style = q.get('estilo');
-      CP.renderLower(root, last.main, cfg, { mapUrl });
+      const t = last.obsTest;
+      const st = t ? { theme: t.theme, bgOverride: t.bg, itemType: 'text', content: { kind: 'text', text: t.text } } : last.main;
+      CP.renderLower(root, st, t ? { ...cfg, show: { ...(cfg.show || {}), text: true } } : cfg, { mapUrl });
     }
   }
   function connect() {
     const ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = () => { wsOk = true; };
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'state') { last = m.out || {}; draw(); } };
-    ws.onclose = () => setTimeout(connect, 1500);
+    ws.onclose = () => { wsOk = false; if (q.has('diagnostico')) diag(true); setTimeout(connect, 1500); };
   }
   window.addEventListener('resize', () => { document.querySelectorAll('.l-inner,.o-inner').forEach(e => e._sig = null); draw(); });
   connect();
+  if (q.has('diagnostico')) diag(true);
 </script>
 </body>
 </html>
