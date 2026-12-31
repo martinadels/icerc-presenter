@@ -86,8 +86,11 @@ app.whenReady().then(async () => {
   step = 'retorno/estudio';
   await C(`toggleOutput('stage')`); await wait(2000);
   ok('Retorno abre', BrowserWindow.getAllWindows().some(x => /mode=stage/.test(x.webContents.getURL())));
-  await C(`toggleOutput('studio')`); await wait(4000);
-  ok('Estudio abre', BrowserWindow.getAllWindows().some(x => /studio/.test(x.webContents.getURL())));
+  ok('Sin estudio de transmisión en el encabezado', await C(`!document.getElementById('btnStudio')`));
+  { const ob = new BrowserWindow({ width: 960, height: 540, show: true }); await ob.loadURL('http://127.0.0.1:8090/obs'); await wait(1500);
+    await C(`goLive({type:'song',id:'t1'},0,-1)`); await wait(1500);
+    ok('OBS: la letra sale en el zócalo', await ob.webContents.executeJavaScript(`document.querySelector('.l-band.show .l-inner')?.textContent || ''`).then(t => /Uno a/.test(t)));
+    ob.close(); }
 
   step = 'celular';
   const r = new BrowserWindow({ width: 400, height: 800, show: true }); await r.loadURL('http://127.0.0.1:8090/'); await wait(2500);

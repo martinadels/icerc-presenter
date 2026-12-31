@@ -1,0 +1,18 @@
+const { app, BrowserWindow } = require('electron'); const fs=require('fs');
+const UD='/tmp/cf/ud3'; fs.rmSync(UD,{recursive:true,force:true}); app.setPath('userData', UD); require('/home/claude/icerc-presenter/src/main.js');
+const wait = ms => new Promise(r => setTimeout(r, ms)); const ok = (n, c, x='') => console.log((c ? 'OK  ' : 'FAIL') + ' ' + n + (x ? ' — ' + x : ''));
+app.whenReady().then(async () => { await wait(3500); const [w] = BrowserWindow.getAllWindows(); const C = js => w.webContents.executeJavaScript(js).catch(e => 'ERR ' + e.message);
+  await C(`db.songs.push({id:'a',title:'A',text:'a1\\n\\na2'},{id:'b',title:'B',text:'b1\\n\\nb2'}); const st=getSet(); st.items=[{type:'section',title:'Alabanza'},{type:'song',id:'a'},{type:'section',title:'Palabra'},{type:'song',id:'b'}]; save('setlists'); renderSetlist();`); await wait(500);
+  ok('Secciones dibujadas', await C(`document.querySelectorAll('#setlist .si.sec').length`) === 2);
+  await C(`goLive(getSet().items[1],1,1)`); await wait(600); await C(`next()`); await wait(800);
+  ok('Siguiente salta la sección', await C(`liveFromSet===3 && liveItem.id==='b'`), await C('liveFromSet'));
+  await C(`prev()`); await wait(800);
+  ok('Anterior salta la sección', await C(`liveFromSet===1 && liveItem.id==='a' && liveIdx===1`));
+  await C(`goLive(getSet().items[0],0,0)`); await wait(400);
+  ok('Una sección no sale al aire', await C(`liveFromSet===1`));
+  const r = new BrowserWindow({ width: 400, height: 800 }); await r.loadURL('http://127.0.0.1:8090/'); await wait(2500);
+  await r.webContents.executeJavaScript(`document.querySelector('[data-v=set]')?.click()`); await wait(800);
+  ok('Celular: títulos de sección', await r.webContents.executeJavaScript(`document.querySelectorAll('.sech').length`) === 2);
+  await C(`document.getElementById('setSec').click()`); await wait(300);
+  ok('Botón § abre menú de secciones', await C(`!!document.getElementById('ctxMenu') && getComputedStyle(document.getElementById('ctxMenu')).display!=='none' && document.getElementById('ctxMenu').textContent.includes('Alabanza')`));
+  app.exit(0); });

@@ -464,38 +464,58 @@
   }
 
   // ---------- Lower third (OBS / transmisión) ----------
-  const LOWER_DEFAULT = { style: 'band-bg', font: 'Montserrat, Segoe UI, Arial, sans-serif', size: 6, color: '#ffffff', position: 'bottom', showRef: true, bandOpacity: 55, width: 90, upper: false };
+  // Zócalo para OBS: letras, versículos, textos, anuncios y contadores en una franja; imágenes y videos
+  // en un recuadro en la esquina o a pantalla completa. Fondo transparente.
+  const LOWER_DEFAULT = { style: 'band-bg', font: 'Montserrat, Segoe UI, Arial, sans-serif', size: 6, color: '#ffffff', position: 'bottom', showRef: true, bandOpacity: 55, width: 90, upper: false,
+    show: { song: true, bible: true, text: true, ann: true, countdown: true }, media: 'pip', pipPos: 'tr', pipSize: 30 };
   function renderLower(root, st, cfg, opts = {}) {
-    st = st || {}; cfg = { ...LOWER_DEFAULT, ...(cfg || {}) };
+    st = st || {}; cfg = { ...LOWER_DEFAULT, ...(cfg || {}) }; const show = { ...LOWER_DEFAULT.show, ...(cfg.show || {}) };
     const mapUrl = opts.mapUrl || (u => u);
     if (!root._init) {
-      root.innerHTML = `<div class="l-band"><div class="l-bg"></div><div class="l-shade"></div><div class="l-text"><div class="l-inner"></div><div class="l-ref"></div></div></div>`;
+      root.innerHTML = `<div class="l-media"></div><div class="l-band"><div class="l-bg"></div><div class="l-shade"></div><div class="l-text"><div class="l-kick"></div><div class="l-inner"></div><div class="l-ref"></div></div></div>`;
       root.classList.add('l-root'); root._init = true;
     }
     const h = root.clientHeight || 540;
+    root.style.setProperty('--h', h + 'px');
     const th = fullTheme(st.theme);
     const c = st.content || {};
-    const show = !st.black && !st.hideText && c.kind === 'text' && c.text && !c.isTitle;
+    const type = st.itemType || '';
+    const allow = type === 'song' ? show.song : type === 'bible' ? show.bible : type === 'announcement' ? show.ann : type === 'countdown' ? show.countdown : show.text;
+    // texto
+    let text = '', kick = '';
+    if (!st.black && !st.hideText && allow) {
+      if (c.kind === 'text' && c.text && !c.isTitle) text = c.text;
+      else if (c.kind === 'countdown') { kick = c.title || ''; text = ''; }
+    }
+    const isCd = !st.black && allow && c.kind === 'countdown';
+    const vis = !!text || isCd;
     const band = root.querySelector('.l-band');
-    band.classList.toggle('show', !!show);
+    band.className = 'l-band ' + cfg.style + (vis ? ' show' : '');
     band.style.width = cfg.width + '%';
     band.style.top = cfg.position === 'top' ? '4%' : 'auto';
     band.style.bottom = cfg.position === 'top' ? 'auto' : '5%';
-    band.className = 'l-band ' + cfg.style + (show ? ' show' : '');
     const bg = st.bgOverride || th.bg;
     setMedia(root.querySelector('.l-bg'), cfg.style === 'band-bg' && (bg.kind === 'image' || bg.kind === 'video' || bg.kind === 'gen') ? { ...bg, opacity: 100 } : null, { muted: true, mapUrl, key: '_lb' });
     root.querySelector('.l-bg').style.background = cfg.style === 'band-bg' && bg.kind === 'color' ? bg.color : 'transparent';
-    root.querySelector('.l-shade').style.background = cfg.style === 'transparent' ? 'transparent' : `rgba(0,0,0,${cfg.bandOpacity / 100})`;
+    root.querySelector('.l-shade').style.background = cfg.style === 'transparent' ? 'transparent' : cfg.style === 'card' ? `rgba(10,12,18,${Math.max(.5, cfg.bandOpacity / 100)})` : `rgba(0,0,0,${cfg.bandOpacity / 100})`;
     const inner = root.querySelector('.l-inner');
     inner.style.fontFamily = cfg.font; inner.style.color = cfg.color;
     inner.style.textTransform = cfg.upper ? 'uppercase' : 'none';
-    if (show) {
-      const html = esc(c.text).replace(/\n/g, '<br>');
+    const kk = root.querySelector('.l-kick'); kk.textContent = kick; kk.style.fontFamily = cfg.font;
+    if (isCd) { const sig = 'cd' + c.end + h; if (inner._sig !== sig) { inner._sig = sig; inner.innerHTML = `<span class="cd-time" data-end="${c.end}">${fmtCountdown(c.end)}</span>`; inner.style.fontSize = (h * cfg.size / 100 * 1.4) + 'px'; } }
+    else if (text) {
+      const html = esc(text).replace(/\n/g, '<br>');
       if (inner._sig !== html + h) { inner._sig = html + h; inner.innerHTML = html; fitText(inner, h * cfg.size / 100, 12); }
     }
     const ref = root.querySelector('.l-ref');
-    ref.textContent = show && cfg.showRef ? (c.ref || '') : '';
+    ref.textContent = text && cfg.showRef ? (c.ref || '') : '';
     ref.style.fontFamily = cfg.font;
+    // imágenes y videos (también los flyers de anuncios)
+    const md = root.querySelector('.l-media');
+    const m = !st.black && cfg.media !== 'off' && (c.kind === 'media' && (c.mediaKind === 'image' || c.mediaKind === 'video') && (type === 'announcement' ? show.ann : true)) ? { kind: c.mediaKind, url: c.url, fit: cfg.media === 'full' ? (c.fit || 'contain') : 'cover', loop: c.loop !== false } : null;
+    md.className = 'l-media ' + (cfg.media === 'full' ? 'full' : 'pip ' + cfg.pipPos) + (m ? ' show' : '');
+    if (cfg.media !== 'full') md.style.width = cfg.pipSize + '%'; else md.style.width = '';
+    setMedia(md, m, { muted: true, mapUrl, key: '_lm', fadeMs: 300 });
   }
 
   // Fuentes importadas

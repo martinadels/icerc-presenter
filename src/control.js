@@ -52,7 +52,7 @@ const findMedia = id => db.media.find(m => m.id === id);
 const findAnn = id => db.announcements.find(a => a.id === id);
 const findPres = id => db.presentations.find(p => p.id === id);
 const findTheme = id => db.themes.find(t => t.id === id);
-const ICONS = { songlist: '📋', song: '🎵', media: '🖼', announcement: '📢', countdown: '⏱', bible: '📖', pres: '📑', text: '✍️', capture: '📡' };
+const ICONS = { songlist: '📋', song: '🎵', media: '🖼', announcement: '📢', countdown: '⏱', bible: '📖', pres: '📑', text: '✍️', capture: '📡', section: '' };
 
 async function loadBible(id) { if (!id) return null; if (!bibleCache[id]) bibleCache[id] = await window.api.getBible(id).catch(() => null); return bibleCache[id]; }
 
@@ -67,6 +67,7 @@ function itemTitle(it) {
     case 'bible': return `${it.bookName} ${it.chapter + 1}${it.from != null ? ':' + (it.from + 1) + (it.to != null && it.to !== it.from ? '-' + (it.to + 1) : '') : ''}`;
     case 'text': return it.title || 'Texto en vivo';
     case 'capture': return it.name || 'Pantalla compartida';
+    case 'section': return it.title || 'Sección';
   }
   return '';
 }
@@ -106,7 +107,7 @@ function splitLines(slides) {
   return out;
 }
 async function slidesOf(it) {
-  if (!it) return [];
+  if (!it || it.type === 'section') return [];
   if (it.type === 'song') {
     const s = findSong(it.id); if (!s) return [];
     const ts = s.titleSlide ?? S().general.titleSlide;
@@ -218,13 +219,16 @@ async function autoOpen() {
   window.api.focusControl();
 }
 
+// índice del próximo elemento del culto que no sea un título de sección
+function setStep(set, from, dir) { if (!set) return -1; for (let i = from + dir; i >= 0 && i < set.items.length; i += dir) if (set.items[i].type !== 'section') return i; return -1; }
 async function nextInfo() {
   if (!liveItem) return null;
   if (liveIdx + 1 < liveSlides.length) return liveSlides[liveIdx + 1];
   const set = getSet();
-  if (liveFromSet >= 0 && set?.items[liveFromSet + 1]) {
-    const ns = await slidesOf(set.items[liveFromSet + 1]);
-    if (ns[0]) return { ...ns[0], label: '▶ ' + itemTitle(set.items[liveFromSet + 1]) };
+  const ni = liveFromSet >= 0 ? setStep(set, liveFromSet, 1) : -1;
+  if (ni >= 0) {
+    const ns = await slidesOf(set.items[ni]);
+    if (ns[0]) return { ...ns[0], label: '▶ ' + itemTitle(set.items[ni]) };
   }
   return null;
 }
@@ -249,7 +253,7 @@ async function push() {
   const meta = {
     title: liveItem ? itemTitle(liveItem) : '', index: liveIdx, hasTitle: !!liveSlides[0]?.isTitle,
     slides: liveSlides.map(s => ({ label: s.label, text: (s.text || '').slice(0, 160), img: s.media?.kind === 'image' ? mediaHttp(s.media.url) : '' })),
-    setlist: set ? set.items.map(i => ({ title: itemTitle(i), icon: ICONS[i.type] })) : [], setIndex: liveFromSet,
+    setlist: set ? set.items.map(i => ({ title: itemTitle(i), icon: ICONS[i.type], section: i.type === 'section' })) : [], setIndex: liveFromSet,
     black: live.black, logo: live.logo, hideText: live.hideText, liveType: liveItem?.type || '',
     themeId: currentThemeId(), stageMsg: live.stageMsg, timer: live.timer, setId: curSet, live: liveItem ? { type: liveItem.type, id: liveItem.id } : null,
     transType: S().main.transType || 'fade', trans: +(S().main.trans ?? 300)
@@ -273,13 +277,15 @@ async function next() {
   if (!liveItem) { if (selected) return goLive(selected, 0, selFromSet); return; }
   if (liveIdx + 1 < liveSlides.length) return goLive(liveItem, liveIdx + 1, liveFromSet);
   const set = getSet();
-  if (S().general.endAction !== 'stay' && liveFromSet >= 0 && set?.items[liveFromSet + 1]) return goLive(set.items[liveFromSet + 1], 0, liveFromSet + 1);
+  const ni = liveFromSet >= 0 ? setStep(set, liveFromSet, 1) : -1;
+  if (S().general.endAction !== 'stay' && ni >= 0) return goLive(set.items[ni], 0, ni);
 }
 async function prev() {
   if (!liveItem) return;
   if (liveIdx > 0) return goLive(liveItem, liveIdx - 1, liveFromSet);
   const set = getSet();
-  if (liveFromSet > 0 && set) { const it = set.items[liveFromSet - 1]; return goLive(it, (await slidesOf(it)).length - 1, liveFromSet - 1); }
+  const pi = liveFromSet > 0 ? setStep(set, liveFromSet, -1) : -1;
+  if (pi >= 0) { const it = set.items[pi]; return goLive(it, (await slidesOf(it)).length - 1, pi); }
 }
 function toggle(key) { live[key] = !live[key]; push(); }
 // Esc: saca todo y, si así está configurado, oculta el proyector para que se vea la pantalla de la compu
@@ -299,7 +305,7 @@ function renderBar() {
   $('#barTitle').textContent = liveItem ? ICONS[liveItem.type] + ' ' + itemTitle(liveItem) : 'Nada al aire';
   liveSlides.forEach((s, i) => {
     const d = document.createElement('div');
-    d.className = 'cell' + (i === liveIdx ? ' live' : '');
+    d.className = 'cell' + (i === liveIdx ? ' live' : ''); d.style.setProperty('--sc', sectionColor(s.label));
     const chords = s.chordLine ? s.chordLine : '';
     const txt = s.media ? (s.media.kind === 'video' ? '🎬 ' : '🖼 ') + (s.media.name || '') : s.text;
     d.innerHTML = (s.label && !s.isTitle ? `<span class="lb">${esc(s.label)}</span>` : '') + (chords ? `<div class="cc">${esc(chords)}</div>` : '') + `<div class="ct">${esc(txt).replace(/\n/g, '<br>')}</div><div class="cn">${slideNum(liveSlides, i)}</div>`;
@@ -344,7 +350,8 @@ async function selectItem(it, fromSet = -1) { selected = it; selFromSet = fromSe
 function miniSlide(s, i, slides, it) {
   const d = document.createElement('div');
   d.className = 'slide'; d.dataset.idx = i;
-  d.innerHTML = `<div class="lab" style="background:${sectionColor(s.label)}"><span>${esc(s.label || '—')}</span><span>${slideNum(slides, i)}</span></div><div class="pv"></div>`;
+  d.style.setProperty('--sc', sectionColor(s.label));
+  d.innerHTML = `<div class="pv"></div><div class="lab"><span><i></i>${esc(s.label || '—')}</span><span class="n">${slideNum(slides, i)}</span></div>`;
   const pv = d.querySelector('.pv');
   requestAnimationFrame(() => {
     const content = s.list ? { kind: 'list', title: s.list.title, items: s.list.items, numbered: s.list.numbered } : s.media ? { kind: 'media', mediaKind: s.media.kind, url: s.media.url, ...fitOf(s.media) } : s.countdown ? { kind: 'countdown', end: Date.now() + (s.countdown.minutes || 5) * 60000, title: s.countdown.title } : s.capture ? { kind: 'none' } : { kind: 'text', text: s.text, ref: s.ref };
@@ -450,6 +457,22 @@ function renderSetlist() {
   if (!set?.items.length) { box.innerHTML = '<div class="hint">Arrastrá acá canciones, pasajes, medios o anuncios<br>o usá “＋ Al culto”</div>'; return; }
   set.items.forEach((it, i) => {
     const d = document.createElement('div');
+    if (it.type === 'section') {
+      d.className = 'si sec'; d.dataset.idx = i; d.draggable = true;
+      d.innerHTML = `<span class="t">${esc(itemTitle(it))}</span>`;
+      const ren = async () => { const v = await askText('Sección', 'Nombre', it.title || ''); if (v) { it.title = v; save('setlists'); renderSetlist(); } };
+      d.appendChild(btn('✕', () => { set.items.splice(i, 1); if (selFromSet > i) selFromSet--; save('setlists'); renderSetlist(); }, 'x'));
+      d.ondblclick = ren;
+      d.ondragstart = e => e.dataTransfer.setData('text/set-index', String(i));
+      d.oncontextmenu = e => ctxMenu(e, [['✎ Renombrar', ren],
+        ['▲ Subir', () => { if (i > 0) { set.items.splice(i - 1, 0, set.items.splice(i, 1)[0]); save('setlists'); renderSetlist(); } }],
+        ['▼ Bajar', () => { if (i < set.items.length - 1) { set.items.splice(i + 1, 0, set.items.splice(i, 1)[0]); save('setlists'); renderSetlist(); } }],
+        '-', ['✕ Quitar la sección', () => { set.items.splice(i, 1); save('setlists'); renderSetlist(); }, 1]]);
+      d.ondragover = e => { e.preventDefault(); d.classList.add('drop-before'); };
+      d.ondragleave = () => d.classList.remove('drop-before');
+      d.ondrop = e => { e.preventDefault(); e.stopPropagation(); d.classList.remove('drop-before'); dropOnSet(e, i); };
+      box.appendChild(d); return;
+    }
     d.className = 'si' + (selFromSet === i ? ' sel' : ''); d.dataset.idx = i; d.draggable = true;
     d.innerHTML = `<span class="ic">${ICONS[it.type]}</span><span class="t">${esc(itemTitle(it))}</span>`;
     d.appendChild(btn('✕', () => { set.items.splice(i, 1); if (selFromSet === i) selFromSet = -1; save('setlists'); renderSetlist(); }, 'x'));
@@ -1580,7 +1603,7 @@ const PREF_SECTIONS = [
   ['songs', '🎵', 'Canciones', 'Diapositivas, letra desplazable e importación.'],
   ['bible', '📖', 'Biblia', 'Versiones, versículos por diapositiva y cita.'],
   ['stage', '🎤', 'Retorno', 'Lo que ven los músicos y el predicador.'],
-  ['obs', '📡', 'OBS y transmisión', 'Lower third para OBS y acceso al estudio propio.'],
+  ['obs', '📡', 'OBS', 'Zócalos para la transmisión: letras, versículos, textos e imágenes en OBS con una dirección.'],
   ['phones', '📱', 'Control celular', 'Controlar desde el celular, la tablet o el iPad.'],
   ['keys', '⌨', 'Atajos de teclado', 'Teclas para pasar diapositivas, negro, fondo, etc.'],
   ['data', '💾', 'Datos y respaldos', 'Exportar, importar y respaldos automáticos.'],
@@ -1733,22 +1756,36 @@ async function openSettings(startTab = 'general') {
     }
     if (stab === 'obs') {
       const r = await window.api.remoteInfo();
-      body.innerHTML = `<div class="pf-split"><div>` + card('Estudio propio',
-          row('📡 Transmisión', 'Para transmitir directo a YouTube o Facebook sin OBS, con escenas, lower thirds y grabación.', '<button id="sStudio" class="primary">Abrir el estudio</button>')) +
-        card('Si usan OBS',
-          row('Dirección para OBS', 'En OBS: Fuentes → ＋ → Navegador, pegá la dirección, 1920 × 1080.', `<div class="urlbox"><input readonly value="${r.obs}"><button id="sCopy">Copiar</button></div>`) +
+      st.obs.show = { ...CP.LOWER_DEFAULT.show, ...(st.obs.show || {}) };
+      const showSw = (k, l) => `<label class="chipsw"><input type="checkbox" data-show="${k}"><span>${l}</span></label>`;
+      body.innerHTML = `<div class="pf-split"><div>` + card('Conectar con OBS',
+          `<div class="obs-steps"><div><b>1</b><span>En OBS: <i>Fuentes</i> → <i>＋</i> → <i>Navegador</i>.</span></div><div><b>2</b><span>Pegá esta dirección y poné <i>1920 × 1080</i>.</span></div><div><b>3</b><span>Listo: lo que mandes al aire aparece solo en la transmisión.</span></div></div>` +
+          row('Dirección', 'Funciona en esta compu. Si OBS está en otra compu de la misma red, usá la otra dirección.', `<div class="urlbox"><input readonly id="sObsUrl" value="${r.obs}"><button id="sCopy" class="primary">Copiar</button></div>`) +
+          (r.ips && r.ips[0] && r.ips[0] !== 'localhost' ? row('Desde otra compu', '', `<div class="urlbox"><input readonly id="sObsLan" value="${r.base}/obs"><button id="sCopy2">Copiar</button></div>`) : '') +
           row('Otras vistas', `<code>?modo=full</code> igual al proyector · <code>?modo=stage</code> el retorno.`, '', true)) +
-        card('Estilo del lower third para OBS',
-          row('Estilo', '', selx('style', [['band-bg', 'Franja con el fondo actual (estilo Hillsong)'], ['band', 'Franja oscura'], ['transparent', 'Solo texto con sombra']])) +
+        card('Qué se muestra en OBS',
+          `<div class="chips">${showSw('song', '🎵 Letras')}${showSw('bible', '📖 Versículos')}${showSw('text', '✍️ Textos')}${showSw('ann', '📢 Anuncios')}${showSw('countdown', '⏱ Contadores')}</div>` +
+          row('Imágenes y videos', 'Lo que se proyecta (fotos, flyers, videos) también puede salir en la transmisión.', selx('media', [['pip', 'En un recuadro'], ['full', 'Pantalla completa'], ['off', 'No mostrar']])) +
+          row('Esquina del recuadro', '', selx('pipPos', [['tr', 'Arriba a la derecha'], ['tl', 'Arriba a la izquierda'], ['br', 'Abajo a la derecha'], ['bl', 'Abajo a la izquierda']])) +
+          row('Tamaño del recuadro', '', '<input type="range" min="15" max="60" data-k2="pipSize">')) +
+        card('Estilo del zócalo',
+          row('Estilo', '', selx('style', [['band-bg', 'Franja con el fondo del tema'], ['card', 'Tarjeta moderna'], ['band', 'Franja oscura'], ['transparent', 'Solo texto con sombra']])) +
           row('Fuente', '', `<select data-k2="font">${(await fontList()).map(f => `<option value='${esc(f)}'>${esc(f.replace(/"/g, '').split(',')[0])}</option>`).join('')}</select>`) +
           row('Tamaño', '', '<input type="range" min="3" max="12" step="0.5" data-k2="size">') + row('Color', '', '<input type="color" data-k2="color">') +
           row('Posición', '', selx('position', [['bottom', 'Abajo'], ['top', 'Arriba']])) +
           row('Ancho de la franja', '', '<input type="range" min="40" max="100" data-k2="width">', true) + row('Oscurecer franja', '', '<input type="range" min="0" max="90" data-k2="bandOpacity">', true) +
           row('Cita bíblica', '', sw('showRef')) + row('MAYÚSCULAS', '', sw('upper'))) +
-        `</div><div class="pf-sticky"><div class="pv checker" id="sObsPv" style="width:100%;aspect-ratio:16/9;position:relative;border-radius:6px"></div><div class="muted">Vista previa con lo que está al aire (o un ejemplo).</div></div></div>`;
-      $('#sCopy').onclick = () => { navigator.clipboard.writeText(r.obs); toast('Copiado'); };
-      $('#sStudio').onclick = () => { closeModal(); toggleOutput('studio'); };
-      const pvO = () => { const el = $('#sObsPv'); el._init = false; el.innerHTML = ''; const m = lastOut?.main?.content?.kind === 'text' ? lastOut.main : { theme: themeFor(liveItem), bgOverride: live.bgOverride, content: { kind: 'text', text: 'Cuan grande es Él\nCuan grande es Él' } }; CP.renderLower(el, m, st.obs); };
+        `</div><div class="pf-sticky"><div class="pv checker" id="sObsPv" style="width:100%;aspect-ratio:16/9;position:relative;border-radius:8px"></div><div class="muted">Vista previa de OBS con lo que está al aire (o un ejemplo).</div></div></div>`;
+      const copy = (id) => { navigator.clipboard.writeText($(id).value); toast('Dirección copiada'); };
+      $('#sCopy').onclick = () => copy('#sObsUrl');
+      $('#sCopy2') && ($('#sCopy2').onclick = () => copy('#sObsLan'));
+      const pvO = () => {
+        const el = $('#sObsPv'); el._init = false; el.innerHTML = '';
+        const c = lastOut?.main?.content;
+        const m = c && (c.kind === 'text' || c.kind === 'media' || c.kind === 'countdown') ? lastOut.main : { theme: themeFor(liveItem), bgOverride: live.bgOverride, itemType: 'song', content: { kind: 'text', text: 'Cuan grande es Él\nCuan grande es Él' } };
+        CP.renderLower(el, m, st.obs);
+      };
+      body.querySelectorAll('[data-show]').forEach(el => { el.checked = st.obs.show[el.dataset.show] !== false; el.onchange = () => { st.obs.show = { ...st.obs.show, [el.dataset.show]: el.checked }; save('settings'); pvO(); push(); }; });
       bindAll(st.obs, () => { pvO(); push(); }); pvO();
     }
     if (stab === 'phones') {
@@ -1758,8 +1795,7 @@ async function openSettings(startTab = 'general') {
           <div><img src="${r.qrPreacher}"><div><b>Predicador</b><br><span class="muted">${r.base}/predicador</span></div><div class="muted">Escribir en vivo, mandar fotos y<br>presentaciones desde el celu o iPad.</div></div></div>
           ${r.ips.length > 1 ? `<div class="muted" style="margin-top:8px">Otras direcciones de esta compu: ${r.ips.slice(1).join(', ')}</div>` : ''}`) +
         card('Seguridad',
-          row('PIN del control remoto', 'Si ponés un PIN, el celular lo pide la primera vez. Vacío = sin PIN.', '<input type="text" data-k2="pin" maxlength="8" placeholder="Ej.: 1234" style="width:120px">') +
-          row('Permitir manejar la transmisión', 'Escenas, lower thirds e iniciar/detener desde el celular.', sw('allowStream'))) +
+          row('PIN del control remoto', 'Si ponés un PIN, el celular lo pide la primera vez. Vacío = sin PIN.', '<input type="text" data-k2="pin" maxlength="8" placeholder="Ej.: 1234" style="width:120px">')) +
         card('Mostrar la pantalla del celular (sin cables)', `<div class="muted" style="line-height:1.7">Usá un receptor en esta compu y después <b>Medios → 📡 Pantalla o ventana externa</b>:<br>• <b>Android</b> en Windows: “Conectar” / Pantalla inalámbrica (Miracast).<br>• <b>iPhone / iPad</b>: un receptor AirPlay (AirServer, LonelyScreen o UxPlay).<br>• <b>Mac</b>: QuickTime → Nueva grabación de película → el iPhone por cable.</div>`, true);
       bindAll(st.remote);
     }
@@ -1836,9 +1872,9 @@ async function openPhones() { await openSettings('phones'); }
 
 // Exportar / compartir: elegir qué va en el archivo .icerc
 function openExport() {
-  const cats = { songs: true, setlists: true, themes: true, media: true, announcements: true, presentations: true, bibles: true, studio: true, settings: false };
+  const cats = { songs: true, setlists: true, themes: true, media: true, announcements: true, presentations: true, bibles: true, settings: false };
   let onlySongs = null, onlySet = null;
-  const L = { songs: 'Canciones', setlists: 'Cultos', themes: 'Temas', media: 'Imágenes y videos', announcements: 'Anuncios', presentations: 'Presentaciones (PDF)', bibles: 'Biblias', studio: 'Escenas y lower thirds del estudio', settings: 'Configuración (proyector, retorno, OBS)' };
+  const L = { songs: 'Canciones', setlists: 'Cultos', themes: 'Temas', media: 'Imágenes y videos', announcements: 'Anuncios', presentations: 'Presentaciones (PDF)', bibles: 'Biblias', settings: 'Configuración (proyector, retorno, OBS)' };
   openModal2(`<h3>📤 Exportar / compartir</h3>
     <div class="form" style="grid-template-columns:150px 1fr">
       <label>Nombre del archivo</label><input id="exName" value="ICERC Presenter">
@@ -1975,6 +2011,7 @@ function clearMedia() { if (['media', 'capture'].includes(live.content.kind)) { 
 $('#clrText').onclick = clearText;
 $('#clrMedia').onclick = clearMedia;
 $('#clrAll').onclick = exitPresentation;
+$('#btnClearAll').onclick = () => $('#clrAll').click();
 $$('.bar-top .hint[data-k]').forEach(b => b.onclick = () => handleKey({ key: b.dataset.k }));
 $('#showStagePv').onchange = e => { $('#stagePvWrap').hidden = !e.target.checked; if (e.target.checked) { $('#stagePv')._init = false; push(); } };
 function showStageMsg() { const t = $('#stageMsg').value.trim(); if (!t) return toast('Escribí un mensaje'); live.stageMsg = t; push(); $('#btnMsgShow').classList.add('on'); toast('Mensaje en el retorno'); }
@@ -1995,19 +2032,23 @@ $('#tPause').onclick = () => { const t = live.timer; if (!t.running) return; t.r
 $('#tReset').onclick = () => { live.timer = { running: false, end: 0, remaining: null }; timerUpdate(); };
 
 async function toggleOutput(kind) {
+  if (kind === 'studio') { openSettings('obs'); return; } // el estudio se reemplazó por la dirección para OBS
   const s = outStatusCache[kind] ? await window.api.closeOutput(kind) : await window.api.openOutput(kind, kind === 'main' ? S().screens.main : kind === 'stage' ? S().screens.stage : null);
-  if (kind === 'studio' && s.studio) setTimeout(push, 1500);
   outStatus(s); setTimeout(push, 400);
 }
-function outStatus(s) { outStatusCache = s; $('#btnMain').classList.toggle('on', s.main); $('#btnStage').classList.toggle('on', s.stage); $('#btnMonitor').classList.toggle('on', s.monitor); $('#btnStudio').classList.toggle('on', !!s.studio); }
+function outStatus(s) { outStatusCache = s; $('#btnMain').classList.toggle('on', s.main); $('#btnStage').classList.toggle('on', s.stage); $('#btnMonitor').classList.toggle('on', s.monitor); }
 $('#btnMain').onclick = () => toggleOutput('main');
 $('#btnStage').onclick = () => toggleOutput('stage');
 $('#btnMonitor').onclick = () => toggleOutput('monitor');
-$('#btnStudio').onclick = () => toggleOutput('studio');
 window.api.onOutputStatus(outStatus);
 
 $('#setSel').onchange = e => { curSet = e.target.value; selFromSet = -1; S().lastSet = curSet; save('settings'); renderSetlist(); };
 $('#setNew').onclick = async () => { const name = await askText('Nuevo culto', 'Nombre del culto', 'Culto ' + new Date().toLocaleDateString('es-AR')); if (!name) return; const s = { id: uid(), name, items: [] }; db.setlists.push(s); curSet = s.id; save('setlists'); renderSetSelect(); renderSetlist(); };
+$('#setSec').onclick = e => {
+  const set = getSet(); if (!set) return;
+  const add = async name => { if (name === null) name = await askText('Nueva sección', 'Nombre', ''); if (!name) return; set.items.push({ type: 'section', title: name }); save('setlists'); renderSetlist(); };
+  ctxMenu(e, [...['Pre-culto', 'Alabanza', 'Bienvenida', 'Palabra', 'Ofrenda', 'Cierre'].map(n => [n, () => add(n)]), '-', ['Otra…', () => add(null)]]);
+};
 $('#setRen').onclick = async () => { const s = getSet(); const name = await askText('Renombrar culto', 'Nombre del culto', s.name); if (name) { s.name = name; save('setlists'); renderSetSelect(); } };
 $('#setDel').onclick = () => { const s = getSet(); if (!confirm(`¿Eliminar “${s.name}”?`)) return; db.setlists = db.setlists.filter(x => x !== s); curSet = null; save('setlists'); renderSetSelect(); renderSetlist(); };
 const sl = $('#setlist');

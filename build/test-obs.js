@@ -1,0 +1,38 @@
+const { app, BrowserWindow } = require('electron'); const fs = require('fs');
+const UD = '/tmp/cf/ud'; app.setPath('userData', UD);
+require('/home/claude/icerc-presenter/src/main.js');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const errs = [];
+app.on('browser-window-created', (e, win) => win.webContents.on('console-message', (ev, l, m, ln, src) => { if (l >= 2 && !/Autofill|DevTools|favicon|Security|unsafe/.test(m)) errs.push(`${m} @${(src || '').split('/').pop()}:${ln}`); }));
+const ok = (n, c, x='') => console.log((c ? 'OK  ' : 'FAIL') + ' ' + n + (x ? ' — ' + x : ''));
+app.whenReady().then(async () => {
+  await wait(3500);
+  const [w] = BrowserWindow.getAllWindows(); w.setBounds({ x: 0, y: 0, width: 1500, height: 900 });
+  const C = js => w.webContents.executeJavaScript(js).catch(e => { errs.push('EXEC ' + e.message); return null; });
+  const ob = new BrowserWindow({ width: 960, height: 540, show: true, transparent: false, backgroundColor: '#3a6b3a' });
+  await ob.loadURL('http://localhost:8090/obs'); await wait(1200);
+  const O = js => ob.webContents.executeJavaScript(js);
+  await C(`goLive({type:'song',id:'demo1'},0,-1)`); await wait(1500);
+  ok('OBS: letra visible', await O(`document.querySelector('.l-band').classList.contains('show') && document.querySelector('.l-inner').textContent.includes('Oh Dios')`));
+  fs.writeFileSync('/tmp/cf/obs_song.jpg', (await ob.webContents.capturePage()).toJPEG(85));
+  // imagen
+  const png = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><defs><linearGradient id="g"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="1600" height="900" fill="url(#g)"/><text x="800" y="480" font-size="120" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">CENA FAMILIAR</text></svg>').toString('base64');
+  await C(`liveItem={type:'media',id:'x'}; live.content={kind:'media',mediaKind:'image',url:${JSON.stringify(png)}}; push()`); await wait(1500);
+  ok('OBS: imagen en recuadro', await O(`document.querySelector('.l-media').classList.contains('show') && document.querySelector('.l-media').classList.contains('pip')`));
+  ok('OBS: sin franja con imagen', await O(`!document.querySelector('.l-band').classList.contains('show')`));
+  fs.writeFileSync('/tmp/cf/obs_img.jpg', (await ob.webContents.capturePage()).toJPEG(85));
+  await C(`openSettings('obs')`); await wait(1800); fs.writeFileSync('/tmp/cf/set_img.jpg', (await w.webContents.capturePage()).toJPEG(85)); await C(`closeModal()`);
+  await C(`db.settings.obs.media='full'; save('settings'); push()`); await wait(1200);
+  ok('OBS: imagen a pantalla completa', await O(`document.querySelector('.l-media').classList.contains('full')`));
+  await C(`db.settings.obs.show={...db.settings.obs.show, song:false}; db.settings.obs.media='pip'; save('settings'); goLive({type:'song',id:'demo1'},1,-1)`); await wait(1500);
+  ok('OBS: letras apagadas no se muestran', await O(`!document.querySelector('.l-band').classList.contains('show')`));
+  await C(`db.settings.obs.show.song=true; db.settings.obs.style='card'; save('settings'); goLive({type:'bible',bookNum:43,bookName:'Juan',book:42,chapter:2,from:15,to:15},0,-1)`); await wait(1500);
+  ok('OBS: versículo con cita', await O(`document.querySelector('.l-band').classList.contains('show') && document.querySelector('.l-ref').textContent.length>0`), await O(`document.querySelector('.l-ref').textContent`));
+  await C(`openSettings('obs')`); await wait(1800); fs.writeFileSync('/tmp/cf/set_bible.jpg', (await w.webContents.capturePage()).toJPEG(85)); await C(`closeModal()`);
+  await C(`db.settings.obs.style='band-bg'; save('settings'); openSettings('obs')`); await wait(1500);
+  await C(`(document.querySelector('[data-k=obs]')||{click(){}}).click()`); await wait(1500);
+  fs.writeFileSync('/tmp/cf/set_obs.jpg', (await w.webContents.capturePage()).toJPEG(85));
+  ok('Config: sección OBS sin estudio', await C(`!document.getElementById('sStudio') && !!document.getElementById('sObsUrl')`));
+  ok('Encabezado sin botón de transmisión', await C(`!document.getElementById('btnStudio')`));
+  console.log(errs.join('\n')); app.exit(0);
+});

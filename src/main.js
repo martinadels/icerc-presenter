@@ -62,14 +62,7 @@ function createControl() {
 
 function openOutput(kind, displayId) {
   if (outputs[kind]) { outputs[kind].close(); outputs[kind] = null; }
-  if (kind === 'studio') {
-    const w = new BrowserWindow({ width: 1500, height: 900, minWidth: 1100, minHeight: 650, title: 'ICERC Presenter — Estudio de transmisión', backgroundColor: '#121418', webPreferences: { preload: PRELOAD, backgroundThrottling: false } });
-    w.removeMenu();
-    w.loadFile(path.join(__dirname, 'studio.html'));
-    w.on('closed', () => { for (const k in browsers) { browsers[k]?.destroy(); delete browsers[k]; } });
-    w.on('close', e => { if (ffmpeg) { const ok = dialog.showMessageBoxSync(w, { type: 'warning', buttons: ['Cancelar', 'Cerrar y cortar'], defaultId: 0, message: 'Hay una transmisión o grabación en curso. ¿Cerrar el estudio igual?' }); if (ok === 0) e.preventDefault(); else stopFfmpeg(); } });
-    return track(kind, w);
-  }
+  if (kind === 'studio') return status(); // el estudio de transmisión se reemplazó por la dirección para OBS
   if (kind === 'monitor') {
     const w = new BrowserWindow({ width: 900, height: 330, title: 'Monitor — Proyector y Retorno', backgroundColor: '#15171c', alwaysOnTop: true, show: false, webPreferences: { preload: PRELOAD } });
     w.once('ready-to-show', () => { w.showInactive(); setTimeout(() => control?.focus(), 150); });
@@ -573,7 +566,6 @@ function startServer() {
   wss = new WebSocketServer({ server });
   wss.on('connection', ws => {
     ws.send(JSON.stringify({ type: 'state', out: lastOut, meta: lastMeta }));
-    if (lastStudio.lts) ws.send(JSON.stringify({ type: 'studio', state: lastStudio }));
     ws.on('message', m => {
       try {
         const c = JSON.parse(m);
@@ -581,12 +573,7 @@ function startServer() {
         const rc = remoteCfg();
         if (rc.pin && String(c.pin || '') !== String(rc.pin) && !String(c.cmd).startsWith('rtc')) { ws.send(JSON.stringify({ type: 'pin', bad: !!c.pin })); return; }
         if (c.cmd === 'hello') { ws.send(JSON.stringify({ type: 'ok' })); return; }
-        if (c.target === 'studio' && rc.allowStream === false && !String(c.cmd).startsWith('rtc')) { ws.send(JSON.stringify({ type: 'toast', text: 'La transmisión no se puede manejar desde el celular (se cambia en Configuración).' })); return; }
-        if (c.target === 'studio') {
-          if (String(c.cmd).startsWith('rtc')) { outputs.studio?.webContents.send('studio-cmd', c); return; }
-          if (!outputs.studio) openOutput('studio');
-          setTimeout(() => outputs.studio?.webContents.send('studio-cmd', c), outputs.studio ? 0 : 2500);
-        }
+        if (c.target === 'studio') return;
         else control?.webContents.send('remote', c);
       } catch {}
     });
