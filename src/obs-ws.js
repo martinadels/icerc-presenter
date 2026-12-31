@@ -62,7 +62,7 @@ function createObs({ onStatus = () => { } } = {}) {
     ws.on('close', code => {
       const wasReady = ready; cleanup();
       if (code === 4009) { set('error', 'Contraseña de OBS incorrecta'); wanted = false; return; }
-      if (wanted) { set('waiting', wasReady ? 'Se cerró OBS · espero a que vuelva a abrirse…' : 'Esperando a OBS (¿está abierto y con el servidor WebSocket activado?)'); scheduleRetry(); }
+      if (wanted) { set('waiting', wasReady ? 'Se cerró OBS · espero a que vuelva a abrirse…' : `No encuentro OBS en el puerto ${cfg.port || 4455}. Fijate que OBS esté abierto, con el servidor WebSocket activado y el mismo puerto.`); scheduleRetry(); }
     });
     ws.on('error', () => { }); // el cierre se maneja en 'close'
   }
@@ -85,6 +85,13 @@ function createObs({ onStatus = () => { } } = {}) {
   async function refresh() {
     try { await request('PressInputPropertiesButton', { inputName: cfg.name || 'ICERC Zócalo', propertyName: 'refreshnocache' }); } catch { }
   }
+  // muestra el cartel de diagnóstico dentro de OBS por unos segundos
+  async function diagnose(secs = 12) {
+    const name = cfg.name || 'ICERC Zócalo';
+    await request('SetInputSettings', { inputName: name, inputSettings: { url: cfg.url + '?diagnostico=1' }, overlay: true });
+    await refresh();
+    setTimeout(async () => { try { await request('SetInputSettings', { inputName: name, inputSettings: { url: cfg.url }, overlay: true }); await refresh(); } catch { } }, secs * 1000);
+  }
   async function scenes() {
     const r = await request('GetSceneList');
     return (r.scenes || []).map(s => s.sceneName).reverse();
@@ -96,7 +103,7 @@ function createObs({ onStatus = () => { } } = {}) {
     update(c) { cfg = { ...cfg, ...c }; if (ready) return ensureSource(); },
     status: () => status,
     ensureSource: () => ensureSource(),
-    refresh, scenes,
+    refresh, scenes, diagnose,
     isReady: () => ready,
   };
 }

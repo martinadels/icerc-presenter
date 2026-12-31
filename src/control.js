@@ -1776,7 +1776,7 @@ async function openSettings(startTab = 'general') {
           row('Conectar solo', 'Al abrir el programa se conecta con OBS, crea la fuente del zócalo si no existe y la refresca. Si OBS se cierra y se vuelve a abrir, se reconecta solo.', '<label class="switch"><input type="checkbox" id="owOn"><i></i></label>') +
           row('Contraseña de OBS', 'En OBS: <i>Herramientas → Configuración del servidor WebSocket</i> → activá el servidor y tocá <i>Mostrar información de conexión</i>. No viaja en los respaldos.', '<input type="password" id="owPass" placeholder="(si OBS la pide)" style="width:200px">') +
           row('Escena', 'Dónde se crea la fuente la primera vez. Después podés moverla o copiarla a otras escenas en OBS.', '<select id="owScene"><option value="">La escena que está al aire</option></select>', true) +
-          row('Puerto', '', '<input type="number" id="owPort" style="width:100px">', true) + row('Compu de OBS', 'Dejá 127.0.0.1 si OBS está en esta misma compu.', '<input id="owHost" style="width:160px">', true) +
+          row('Puerto', 'El mismo número que figura en OBS → Herramientas → Configuración del servidor WebSocket (normalmente 4455).', '<input type="number" id="owPort" style="width:100px">') + row('Compu de OBS', 'Dejá 127.0.0.1 si OBS está en esta misma compu.', '<input id="owHost" style="width:160px">', true) +
           `<div class="row-btns"><button id="owGo" class="primary">Conectar ahora</button><button id="owRef">↻ Refrescar la fuente</button><button id="owTest">▶ Probar en OBS</button></div>`) +
         card('Agregar la fuente a mano',
           `<div class="obs-steps"><div><b>1</b><span>En OBS: <i>Fuentes</i> → <i>＋</i> → <i>Navegador</i>.</span></div><div><b>2</b><span>Pegá esta dirección y poné <i>1920 × 1080</i>.</span></div><div><b>3</b><span>Es lo mismo que hace <i>OBS automático</i>, pero a mano.</span></div></div>` +
@@ -1813,10 +1813,10 @@ async function openSettings(startTab = 'general') {
       const sc = $('#owScene'); if (ow.scene) sc.insertAdjacentHTML('beforeend', `<option>${esc(ow.scene)}</option>`); sc.value = ow.scene;
       const loadScenes = async () => { const list = await window.api.obsScenes(); if (!list.length) return; sc.innerHTML = '<option value="">La escena que está al aire</option>' + list.map(n => `<option>${esc(n)}</option>`).join(''); sc.value = list.includes(ow.scene) ? ow.scene : ''; };
       const saveOw = () => { ow.password = $('#owPass').value; ow.port = +$('#owPort').value || 4455; ow.host = $('#owHost').value.trim() || '127.0.0.1'; ow.scene = sc.value; save('settings'); };
-      ['#owPass', '#owPort', '#owHost'].forEach(id => $(id).onchange = saveOw); sc.onchange = saveOw;
+      ['#owPass', '#owPort', '#owHost'].forEach(id => $(id).onchange = async () => { saveOw(); if (ow.on) showObs(await window.api.obsStart(ow)); }); sc.onchange = saveOw;
       $('#owOn').onchange = async () => { saveOw(); ow.on = $('#owOn').checked; save('settings'); showObs(ow.on ? await window.api.obsStart(ow) : await window.api.obsStop()); };
       $('#owGo').onclick = async () => { saveOw(); ow.on = true; $('#owOn').checked = true; save('settings'); showObs(await window.api.obsStart(ow)); };
-      $('#owTest').onclick = () => obsTest();
+      $('#owTest').onclick = async () => { obsTest(12); if (await window.api.obsDiagnose()) toast('Mirá OBS: tiene que aparecer una franja de prueba y un cartel arriba a la izquierda'); };
       $('#owRef').onclick = async () => toast((await window.api.obsRefresh()) ? 'Fuente de OBS refrescada' : 'OBS no está conectado');
       obsUiHook = st2 => { if (st2.state === 'on') loadScenes(); };
       showObs(await window.api.obsStatus());

@@ -4,7 +4,7 @@ const inv = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 contextBridge.exposeInMainWorld('api', {
   setUiTheme: v => ipcRenderer.send('ui:theme', v),
   obsStart: w => ipcRenderer.invoke('obsws:start', w), obsStop: () => ipcRenderer.invoke('obsws:stop'), obsStatus: () => ipcRenderer.invoke('obsws:status'),
-  obsScenes: () => ipcRenderer.invoke('obsws:scenes'), obsRefresh: () => ipcRenderer.invoke('obsws:refresh'),
+  obsScenes: () => ipcRenderer.invoke('obsws:scenes'), obsRefresh: () => ipcRenderer.invoke('obsws:refresh'), obsDiagnose: () => ipcRenderer.invoke('obsws:diagnose'),
   onObsStatus: cb => ipcRenderer.on('obsws:status', (_e, s) => cb(s)),
   aiChat: req => ipcRenderer.invoke('ai:chat', req), aiModels: req => ipcRenderer.invoke('ai:models', req),
   mediaFromBuffer: o => ipcRenderer.invoke('media:fromBuffer', o),

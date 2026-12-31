@@ -11,6 +11,11 @@
 </head>
 <body>
 <div id="root"></div>
+<script>
+  // si algo falla al cargar, con ?diagnostico se ve el error dentro de OBS
+  window.__errs = [];
+  window.onerror = (m, src, ln) => { window.__errs.push(m + ' (' + String(src || '').split('/').pop() + ':' + ln + ')'); if (/diagnostico/.test(location.search)) { var d = document.getElementById('diag0') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'diag0' })); d.style.cssText = 'position:absolute;left:2%;bottom:3%;padding:10px 16px;background:#b91c1c;color:#fff;font:600 20px sans-serif;border-radius:10px'; d.textContent = 'Error: ' + window.__errs.join(' · '); } };
+</script>
 <script src="/render.js"></script>
 <script>
   // Fuente de navegador para OBS. Parámetros: ?modo=lower (por defecto) | full | stage  · ?estilo=transparent|band|band-bg
@@ -29,7 +34,7 @@
     if (!show) { if (d) d.remove(); return; }
     if (!d) { d = document.createElement('div'); d.id = 'diag'; d.style.cssText = 'position:absolute;left:2%;top:3%;padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font:600 22px system-ui,sans-serif;z-index:9;white-space:pre-line'; document.body.appendChild(d); }
     const v = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
-    d.textContent = (wsOk ? '● Conectado con ICERC Presenter' : '○ Sin conexión con el programa') + '\nNavegador de OBS: Chrome ' + v + (lastErr ? '\nError: ' + lastErr : '');
+    d.textContent = (wsOk ? '● Conectado con ICERC Presenter' : '○ Sin conexión con el programa') + '\nNavegador de OBS: Chrome ' + v + (lastErr ? '\nError: ' + lastErr : '') + (window.__errs.length ? '\nErrores: ' + window.__errs.join(' · ') : '');
   }
   function draw() {
     try { draw2(); lastErr = ''; } catch (e) { lastErr = e.message; console.error(e); }

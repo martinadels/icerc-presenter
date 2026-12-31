@@ -358,6 +358,7 @@ ipcMain.handle('obsws:start', (_e, w) => { obsWs.start(obsCfg(w)); return obsWs.
 ipcMain.handle('obsws:stop', () => { obsWs.stop(); return obsWs.status(); });
 ipcMain.handle('obsws:status', () => obsWs.status());
 ipcMain.handle('obsws:scenes', async () => { try { return await obsWs.scenes(); } catch { return []; } });
+ipcMain.handle('obsws:diagnose', async () => { try { await obsWs.diagnose(); return true; } catch { return false; } });
 ipcMain.handle('obsws:refresh', async () => { try { await obsWs.refresh(); return true; } catch { return false; } });
 app.on('before-quit', () => obsWs.stop());
 

@@ -37,6 +37,10 @@ app.whenReady().then(async () => { await wait(3500); const [w] = BrowserWindow.g
   ok('OBS cerrado: espera que vuelva', (await C(`window.api.obsStatus()`)).state === 'waiting');
   obs.log = []; wss = startObs(); await wait(9500);
   ok('OBS reabierto: reconecta y no duplica la fuente', (await C(`window.api.obsStatus()`)).state === 'on' && obs.inputs.length === 1 && obs.log.includes('SetInputSettings') && obs.log.includes('PressInputPropertiesButton'));
+  await C(`window.api.obsDiagnose()`); await wait(500);
+  ok('OBS: prueba pone la fuente en modo diagnóstico', /diagnostico/.test(obs.inputs[0].settings.url));
+  { const ob = new BrowserWindow({ width: 960, height: 540 }); await ob.loadURL('http://127.0.0.1:8090/obs?diagnostico=1'); await wait(1500);
+    ok('Página de diagnóstico muestra conexión', /Conectado/.test(await ob.webContents.executeJavaScript(`document.getElementById('diag')?.textContent||''`))); ob.close(); }
   ok('OBS: lista de escenas', JSON.stringify(await C(`window.api.obsScenes()`)) === '["Espera","Culto"]');
   await C(`openSettings('obs')`); await wait(1500);
   ok('Config OBS: punto verde', await C(`document.getElementById('obsDot')?.dataset.s`) === 'on');
